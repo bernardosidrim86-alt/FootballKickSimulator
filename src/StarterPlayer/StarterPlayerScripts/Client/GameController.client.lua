@@ -73,7 +73,7 @@ local kickButton = Instance.new("TextButton")
 kickButton.Size = UDim2.fromOffset(126, 42)
 kickButton.Position = UDim2.fromOffset(156, 94)
 kickButton.BackgroundColor3 = Color3.fromRGB(35, 125, 220)
-kickButton.Text = "CHUTAR  [SPACE]"
+kickButton.Text = "CHUTAR  [F]"
 kickButton.TextColor3 = Color3.new(1, 1, 1)
 kickButton.TextSize = 12
 kickButton.Font = Enum.Font.GothamBold
@@ -87,7 +87,7 @@ status.Size = UDim2.fromOffset(420, 42)
 status.BackgroundColor3 = Color3.fromRGB(20, 45, 58)
 status.BackgroundTransparency = 0.12
 status.TextColor3 = Color3.new(1, 1, 1)
-status.Text = "E para treinar  •  ESPAÇO para chutar"
+status.Text = "E para treinar  •  F para chutar  •  ESPAÇO para pular"
 status.TextSize = 14
 status.Font = Enum.Font.GothamSemibold
 status.Parent = gui
@@ -117,7 +117,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
 	if input.KeyCode == Enum.KeyCode.E then
 		train()
-	elseif input.KeyCode == Enum.KeyCode.Space then
+	elseif input.KeyCode == Enum.KeyCode.F then
 		kick()
 	end
 end)
