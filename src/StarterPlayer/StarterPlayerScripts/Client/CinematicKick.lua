@@ -15,6 +15,8 @@ local names={
  RightHip={"RightHip","Right Hip"},LeftHip={"LeftHip","Left Hip"},
  RightShoulder={"RightShoulder","Right Shoulder"},LeftShoulder={"LeftShoulder","Left Shoulder"},
  Waist={"Waist"},Root={"RootJoint","Root"},
+ RightKnee={"RightKnee"},LeftKnee={"LeftKnee"},
+ RightElbow={"RightElbow"},LeftElbow={"LeftElbow"},
 }
 local rigs=setmetatable({},{__mode="k"})
 local function rig(char)
@@ -56,11 +58,17 @@ local function animate(char,charging)
  if not r then return end
  r.mode=charging and "charge" or "strike"
  r.start=os.clock()
+ r.syncStrike=nil
  r.initial={}
  for key,j in pairs(r.joints) do r.initial[key]=j.angle or 0 end
 end
 function M.Charge(char) animate(char,true) end
 function M.Strike(char) animate(char,false) end
+function M.RunUp(char,startTime,duration)
+ local r=rig(char)
+ if not r then return end
+ r.mode="run"; r.runStart=startTime; r.duration=duration
+end
 function M.Cancel(char)
  local r=rigs[char]
  if r then r.mode=nil; restore(r); rigs[char]=nil end
@@ -69,8 +77,28 @@ Run.PreSimulation:Connect(function()
  for char,r in pairs(rigs) do
   if not char.Parent then restore(r); rigs[char]=nil
   elseif r.mode then
-   local t=os.clock()-r.start
-   if r.mode=="charge" then
+   local t=r.syncStrike and math.max(0,WS:GetServerTimeNow()-r.syncStrike) or os.clock()-r.start
+   if r.mode=="run" then
+    local elapsed=math.max(0,WS:GetServerTimeNow()-r.runStart)
+    if elapsed>=r.duration-0.18 then
+     animate(char,false)
+     r.syncStrike=r.runStart+r.duration-0.18
+    else
+     local u=elapsed/(r.duration-0.18)
+     local stride=math.sin(u*math.pi*5)
+     local envelope=math.min(1,u*9,(1-u)*8)
+     local angles={RightHip=48*stride*envelope,LeftHip=-48*stride*envelope,
+      RightShoulder=-40*stride*envelope,LeftShoulder=40*stride*envelope,
+      RightKnee=-math.max(0,-stride)*42*envelope,LeftKnee=-math.max(0,stride)*42*envelope,
+      RightElbow=18*envelope,LeftElbow=18*envelope,Waist=14*envelope,Root=7*envelope}
+     for key,j in pairs(r.joints) do
+      if j.joint.Parent then
+       local x=angles[key] or 0
+       j.angle=x; j.joint.C0=j.base*CFrame.Angles(math.rad(x),0,0)
+      end
+     end
+    end
+   elseif r.mode=="charge" then
     apply(r,"Rest","Windup",math.min(t/0.38,1))
    elseif t<0.07 then
     local u=t/0.07; u=u*u*(3-2*u)
@@ -131,6 +159,29 @@ function M.StopCamera()
   cam.FieldOfView=priorFov or 70
  end
  shot,cam=nil,nil
+end
+function M.RunCamera(character,ballPos,startTime,duration)
+ M.StopCamera()
+ cam=WS.CurrentCamera
+ local root=character and character:FindFirstChild("HumanoidRootPart")
+ if not cam or not root then return false end
+ priorType,priorSubject,priorFov=cam.CameraType,cam.CameraSubject,cam.FieldOfView
+ shot=character
+ local initial=cam.CFrame
+ cam.CameraType=Enum.CameraType.Scriptable
+ Run:BindToRenderStep(binding,Enum.RenderPriority.Camera.Value+1,function()
+  if not root.Parent or shot~=character then M.StopCamera(); return end
+  local u=math.clamp((WS:GetServerTimeNow()-startTime)/duration,0,1)
+  if u>=1 then M.StopCamera(); return end
+  local blend=math.min(1,u*5)
+  blend=blend*blend*(3-2*blend)
+  local offset=Vector3.new(6.5-2*u,1.1+1.4*(1-u),7-3*u)
+  local focus=root.Position:Lerp(ballPos,0.35)
+  local angle=CFrame.lookAt(root.Position+offset,focus)
+  cam.CFrame=initial:Lerp(angle,blend)
+  cam.FieldOfView=priorFov+(59-priorFov)*blend
+ end)
+ return true
 end
 function M.Follow(ball,character,impactPosition)
  M.StopCamera()

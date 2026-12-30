@@ -175,12 +175,16 @@ local function stadiumDetail(index)
  page(C.Stadiums[index].Name)
  local s=C.Stadiums[index]
  row(s.Club,"Marco "..s.Distance.." m",s.Color,nil,nil)
- row("Viagem","Retorne à área de chute",s.Color,"Visitar",function()
+ row("Viagem","Entre em campo nesta arena",s.Color,"Visitar",function()
   action:FireServer("Visit",index); close()
  end)
- row("Recompensa","Chance conforme raridade",s.Color,C.PackCost(index).." ◆",function()
-  action:FireServer("Pack",index)
- end)
+ if profile and index<=profile.Unlocked then
+  row("Recompensa","Chance conforme raridade",s.Color,C.PackCost(index).." ◆",function()
+   action:FireServer("Pack",index)
+  end)
+ else
+  row("Recompensa bloqueada","Atinja o marco para liberar os cards",s.Color,nil,nil)
+ end
  for _,r in ipairs(C.Rarities) do row(r.Name,tostring(r.Weight).."% de chance",r.Color,nil,nil) end
 end
 local function stadiumPage()
@@ -188,10 +192,8 @@ local function stadiumPage()
  for i,s in ipairs(C.Stadiums) do
   local index=i
   local unlocked=profile and i<=profile.Unlocked
-  row(s.Club,s.Name.."  ·  "..s.Distance.." m"..(unlocked and "" or "  ·  Bloqueado"),s.Color,
-   unlocked and "Abrir" or "Fechado",function()
-    if unlocked then stadiumDetail(index) end
-   end)
+  row(s.Club,s.Name.."  ·  "..s.Distance.." m"..(unlocked and "" or "  ·  Cards bloqueados"),s.Color,
+   "Abrir",function() stadiumDetail(index) end)
  end
 end
 local function collectionPage()
@@ -291,8 +293,10 @@ local function endKick()
  if not chargeHeld then return end
  chargeHeld=false; charge=nil
  lastStrike=os.clock()
- Cinematic.Strike(player.Character)
  action:FireServer("KickEnd",0)
+ task.delay(1.5,function()
+  if not flightActive and not chargeHeld then Cinematic.Cancel(player.Character) end
+ end)
  meter.Visible=training~=false
 end
 train.Activated:Connect(trainAction)
@@ -300,7 +304,6 @@ kick.Text="CHUTAR  /  [F]"
 kick.Activated:Connect(function()
  if flightActive or not profile then return end
  lastStrike=os.clock()
- Cinematic.Strike(player.Character)
  action:FireServer("KickTap")
 end)
 Context:BindActionAtPriority("FootballKick",function(_,state)
@@ -364,7 +367,6 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
   if chargeHeld then charge=a; meter.Visible=true end
  elseif kind=="Flight" then
   flightActive=true; charge=nil; chargeHeld=false; meter.Visible=training~=false; sound("Kick")
-  if os.clock()-lastStrike>0.5 then Cinematic.Strike(player.Character) end
   local ball=WS:FindFirstChild(a) or WS:WaitForChild(a,2)
   if ball and ball:IsA("BasePart") then
    follow=Cinematic.Follow(ball,player.Character,c)
@@ -372,11 +374,15 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
   end
   if b then notify("Chute perfeito!") end
  elseif kind=="KickVisual" then
-  if a~=player.UserId and typeof(b)=="Vector3" then
-   local other=Players:GetPlayerByUserId(a)
+  local who=Players:GetPlayerByUserId(a)
+  if who and who.Character and typeof(b)=="Vector3" and type(c)=="number" and type(d)=="number" then
    local cam=WS.CurrentCamera
-   if other and cam and (cam.CFrame.Position-b).Magnitude<160 then
-    Cinematic.Strike(other.Character); Cinematic.Impact(b)
+   if who==player or (cam and (cam.CFrame.Position-b).Magnitude<180) then
+    Cinematic.RunUp(who.Character,c,d)
+    if who==player then
+     flightActive=true; chargeHeld=false; charge=nil; meter.Visible=training~=false
+     Cinematic.RunCamera(who.Character,b,c,d)
+    end
    end
   end
  elseif kind=="Result" then

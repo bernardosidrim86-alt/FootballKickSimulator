@@ -173,6 +173,79 @@ for index,s in ipairs(C.Stadiums) do
   end
  end
  local function point(dx,y,z) return Vector3.new(x+dx,y,z) end
+ -- Architectural features inspired by each venue's silhouette.
+ local trim=Color3.fromRGB(236,188,83)
+ local function arc(name,radius,height,rise,z,width,col)
+  local previous
+  for n=0,16 do
+   local a=n*math.pi/16
+   local current=point(-radius*math.cos(a),height+rise*math.sin(a),z)
+   if previous then beam(name,previous,current,width,col) end
+   previous=current
+  end
+ end
+ if index==1 then
+  arc("AcademyArch",43,18,13,-73,0.9,color)
+ elseif index==2 then
+  for _,dx in ipairs({-40,40}) do
+   beam("VilaTower",point(dx,8,-70),point(dx,34,-70),1.3,white)
+   block("VilaFloodlight",Vector3.new(9,3,2),at(dx,35,-70),white,Enum.Material.Neon)
+  end
+  block("ClassicRoof",Vector3.new(72,1,12),at(0,24,-74),steel,Enum.Material.Metal)
+ elseif index==3 then
+  arc("MaracanaRing",50,20,10,-74,1.8,white)
+  arc("MaracanaLight",50,18,10,-74,0.5,color)
+ elseif index==4 or index==10 then
+  for n=-5,5 do
+   local tilt=(n%2==0 and 1 or -1)*0.42
+   block("FacetedFacade",Vector3.new(7,10,2),at(n*8,24,-74)*CFrame.Angles(0,0,tilt),
+    index==10 and Color3.fromRGB(220,59,117) or color,Enum.Material.Glass)
+   beam("FacadeBrace",point(n*8-3,19,-72),point(n*8+3,29,-72),0.5,white)
+  end
+ elseif index==5 then
+  for n=-5,5 do
+   local dx=n*8
+   beam("BernabeuRib",point(dx,14,-76),point(dx,35+math.cos(n*0.4)*3,-72),1.1,white)
+  end
+  arc("BernabeuCrown",45,33,6,-72,1.1,trim)
+ elseif index==6 then
+  for tier=0,3 do
+   block("CampTerrace",Vector3.new(92-tier*4,1.2,9),at(0,18+tier*3.3,-72-tier*2),
+    tier%2==0 and color or steel,Enum.Material.Metal)
+  end
+ elseif index==7 then
+  for _,dx in ipairs({-42,-22,22,42}) do
+   beam("EtihadMast",point(dx,12,-78),point(dx+5,38,-73),1.1,white)
+   beam("EtihadCable",point(dx+5,38,-73),point(dx-9,22,-69),0.45,color)
+  end
+ elseif index==8 then
+  beam("AnfieldGable",point(-46,23,-74),point(0,37,-74),1.5,white)
+  beam("AnfieldGable",point(0,37,-74),point(46,23,-74),1.5,white)
+  block("AnfieldFascia",Vector3.new(90,2,3),at(0,22,-72),color,Enum.Material.Metal)
+ elseif index==9 then
+  for n=-5,4 do
+   beam("UnitedTruss",point(n*8,23,-72),point(n*8+4,31,-72),0.8,white)
+   beam("UnitedTruss",point(n*8+4,31,-72),point(n*8+8,23,-72),0.8,color)
+  end
+ elseif index==11 then
+  arc("ParisVault",48,20,15,-74,2,white)
+  arc("ParisVaultLight",48,18,15,-74,0.6,color)
+ elseif index==12 then
+  for _,side in ipairs({-1,1}) do
+   beam("JuventusWing",point(side*46,21,-74),point(side*15,35,-74),1.6,white)
+   beam("JuventusWing",point(side*15,35,-74),point(0,24,-74),1.1,steel)
+  end
+ end
+ -- Club-colored pennants on both sides of the launch portal.
+ for _,side in ipairs({-1,1}) do
+  for n=0,2 do
+   local dx=side*(37+n*4)
+   block("ClubBanner",Vector3.new(3.2,10,0.45),at(dx,17+n*1.5,-49-n*1.5),
+    n%2==0 and color or secondary,Enum.Material.SmoothPlastic)
+   block("BannerStripe",Vector3.new(3.25,1.1,0.5),at(dx,15+n*1.5,-49-n*1.5),
+    n%2==0 and secondary or color,Enum.Material.Neon)
+  end
+ end
  if index>1 then
   for _,side in ipairs({-1,1}) do
    local dx=side*62

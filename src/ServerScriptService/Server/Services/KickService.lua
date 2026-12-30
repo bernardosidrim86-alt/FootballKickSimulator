@@ -5,6 +5,7 @@ local Ballistics=require(script.Parent.Ballistics)
 local S = {}
 local config, data, feedback
 local balls, flights, charges, venues, lastKick = {}, {}, {}, {}, {}
+local RUN_DURATION=0.9
 local function now() return Workspace:GetServerTimeNow() end
 local function origin(player)
  return ((venues[player] or 1)-1)*config.World.Spacing
@@ -54,7 +55,7 @@ local function reset(player)
 end
 function S.Visit(player,index)
  local p=data.Get(player)
- if not p or type(index)~="number" or index%1~=0 or index<1 or index>p.Unlocked then return end
+ if not p or type(index)~="number" or index%1~=0 or index<1 or index>#config.Stadiums then return end
  if flights[player] then return end
  venues[player]=index
  charges[player]=nil
@@ -75,7 +76,7 @@ local function prepare(player)
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  if not root or not humanoid or humanoid.Health<=0 then return false end
  local spot=station(player)
- local target=Vector3.new(spot.X,4.2,spot.Z+5)
+ local target=Vector3.new(spot.X,4.2,spot.Z+13)
  character:PivotTo(CFrame.lookAt(target,Vector3.new(spot.X,4.2,spot.Z)))
  root.AssemblyLinearVelocity=Vector3.zero
  root.AssemblyAngularVelocity=Vector3.zero
@@ -133,9 +134,31 @@ function S.Release(player,aim)
  local velocity=direction*speed+Vector3.new(0,speed*0.28,0)
  local flight={Ball=ball, Pos=pos, Start=pos, Velocity=velocity, Elapsed=0, Roll=0, X=origin(player), Armed=false}
  flights[player]=flight
- feedback:FireAllClients("KickVisual",player.UserId,pos)
- task.delay(0.18,function()
-  if flights[player]~=flight or not player.Parent or not ball.Parent then return end
+ local character=player.Character
+ local startPos=Vector3.new(pos.X,4.2,pos.Z+13)
+ local endPos=Vector3.new(pos.X+0.35,4.2,pos.Z+2.1)
+ local pivotOffset=root.CFrame:ToObjectSpace(character:GetPivot())
+ local wasAnchored=root.Anchored
+ root.Anchored=true
+ local runStart=now()
+ feedback:FireAllClients("KickVisual",player.UserId,pos,runStart,RUN_DURATION)
+ task.spawn(function()
+  while flights[player]==flight and character.Parent and root.Parent and player.Parent do
+   local u=math.clamp((now()-runStart)/RUN_DURATION,0,1)
+   local eased=u*u*(3-2*u)
+   local at=startPos:Lerp(endPos,eased)
+   local bounce=math.abs(math.sin(u*math.pi*6))*0.13*math.sin(u*math.pi)
+   at+=Vector3.new(0,bounce,0)
+   character:PivotTo(CFrame.lookAt(at,at+Vector3.new(0,0,-1))*pivotOffset)
+   if u>=1 then break end
+   RunService.Heartbeat:Wait()
+  end
+  if root.Parent then root.Anchored=wasAnchored end
+  if flights[player]~=flight then return end
+  if not player.Parent or not ball.Parent or not character.Parent then
+   flights[player]=nil
+   return
+  end
   if trail then trail.Enabled=true end
   flight.Armed=true
   feedback:FireClient(player,"Flight",ball.Name,perfect,pos)
