@@ -64,24 +64,44 @@ function S.Visit(player,index)
  player:SetAttribute("Venue",index)
  feedback:FireClient(player,"Venue",index)
 end
-function S.Begin(player)
- if not data.Get(player) or flights[player] then return end
- local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- if not root or (root.Position-station(player)).Magnitude>30 then
-  feedback:FireClient(player,"Message","Aproxime-se da bola para chutar.")
-  return
+local function prepare(player)
+ if not data.Get(player) then
+  feedback:FireClient(player,"Message","Carregando perfil. Tente novamente em instantes.")
+  return false
  end
+ if flights[player] then return false end
+ local character=player.Character
+ local root=character and character:FindFirstChild("HumanoidRootPart")
+ local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+ if not root or not humanoid or humanoid.Health<=0 then return false end
+ local spot=station(player)
+ local target=Vector3.new(spot.X,4.2,spot.Z+5)
+ character:PivotTo(CFrame.lookAt(target,Vector3.new(spot.X,4.2,spot.Z)))
+ root.AssemblyLinearVelocity=Vector3.zero
+ root.AssemblyAngularVelocity=Vector3.zero
+ reset(player)
+ return true
+end
+function S.Begin(player)
+ if not prepare(player) then return end
  charges[player]=now()
  feedback:FireClient(player,"Charge",charges[player])
 end
+function S.Tap(player)
+ if not prepare(player) then return end
+ charges[player]=now()-1.2*0.84
+ S.Release(player,0)
+end
 function S.Release(player,aim)
  local start=charges[player]; charges[player]=nil
- if not start or flights[player] then return end
+ if flights[player] then return end
+ if not start then S.Tap(player); return end
  local t=now()
  if lastKick[player] and t-lastKick[player]<config.Kick.Cooldown then return end
  local p=data.Get(player)
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- if not p or not root or (root.Position-station(player)).Magnitude>30 then return end
+ if not p or not root then return end
+ if (root.Position-station(player)).Magnitude>30 and not prepare(player) then return end
  lastKick[player]=t
  local duration=math.max(0,t-start)
  local phase=(duration/1.2)%2
@@ -112,7 +132,8 @@ function S.Release(player,aim)
  end
  local velocity=direction*speed+Vector3.new(0,speed*0.28,0)
  flights[player]={Ball=ball, Pos=pos, Start=pos, Velocity=velocity, Elapsed=0, Roll=0, X=origin(player)}
- feedback:FireClient(player,"Flight",ball.Name,perfect)
+ feedback:FireClient(player,"Flight",ball.Name,perfect,pos)
+ feedback:FireAllClients("KickVisual",player.UserId,pos)
 end
 function S.Init(c,d,f)
  config,data,feedback=c,d,f

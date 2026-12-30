@@ -14,7 +14,7 @@ Para testar sem Rojo, execute `./tools/BuildPlace.ps1 -OutputPath ./FootballKick
 
 - **E** ou botão Treinar inicia e finaliza o treino selecionado. Acerte a faixa verde para dobrar o ganho.
 - **R** interage com uma estação de treino próxima. Finalize com E ou pelo botão.
-- **F** ou segure o botão de chute e solte no marcador. A câmera orienta levemente a direção lateral.
+- **Clique ou toque em CHUTAR** para executar imediatamente. **Segure F** e solte no marcador para ajustar o timing. No controle, use R2. O personagem é posicionado automaticamente na estação.
 - **Espaço** pula. Os menus permitem trocar o treino, comprar melhorias, visitar estádios e equipar jogadores.
 - Durante o voo, use **Voltar câmera** para continuar explorando.
 
@@ -32,7 +32,7 @@ Os marcos e os atributos estão em `GameConfig`. Cada estádio desbloqueado conc
 - `GameController.client.lua` controla HUD, menus, timing, câmera e efeitos locais.
 - `default.project.json` mantém o mapeamento Rojo.
 
-Os clubes, nomes, uniformes e estádios são fictícios. A geometria e os efeitos visuais são gerados pelo projeto.
+Os nomes textuais identificam os clubes e estádios de referência. A geometria e os efeitos são originais e estilizados. O projeto não inclui escudos ou uniformes oficiais. Verifique as licenças de marcas e assets antes da publicação comercial.
 
 ## Dados e testes
 
@@ -42,7 +42,7 @@ Verifique também treino, chute completo, retorno da bola, viagem, compra, evolu
 
 ## Assets e monetização
 
-Nenhum ID de áudio ou animação externo foi inventado. O movimento local usa juntas do personagem. Para áudio, publique sons licenciados e preencha `C.Audio` com strings `rbxassetid://...` nas chaves `Kick`, `Train`, `Unlock` e `Purchase`. Os sons ficam silenciosos enquanto não houver IDs.
+Nenhum ID de áudio ou animação externo foi inventado. A sequência local anima várias juntas do personagem e combina câmera, luz, partículas e efeitos de imagem. Animações capturadas e áudio de estúdio podem ser acrescentados com assets publicados. Para áudio, publique sons licenciados e preencha `C.Audio` com strings `rbxassetid://...` nas chaves `Kick`, `Train`, `Unlock` e `Purchase`. Os sons ficam silenciosos enquanto não houver IDs.
 
 `C.Monetization` reserva tabelas para IDs reais de passes e produtos. Não há checkout nem compras com Robux implementados. Defina produtos e valide suas regras comerciais antes de integrar o processamento de compras. Consulte `docs/AUDITORIA.md` para os limites da validação.
 

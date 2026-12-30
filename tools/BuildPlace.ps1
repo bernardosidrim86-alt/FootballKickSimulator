@@ -44,6 +44,7 @@ Add-ItemStart "StarterPlayer" "StarterPlayer"
 Add-ItemStart "StarterPlayerScripts" "StarterPlayerScripts"
 Add-ItemStart "Folder" "Client"
 Add-Script "src/StarterPlayer/StarterPlayerScripts/Client/GameController.client.lua" "LocalScript" "GameController"
+Add-Script "src/StarterPlayer/StarterPlayerScripts/Client/CinematicKick.lua" "ModuleScript" "CinematicKick"
 Add-ItemEnd
 Add-ItemEnd
 Add-ItemEnd

@@ -35,6 +35,13 @@ atmosphere.Density=0.16; atmosphere.Haze=1; atmosphere.Color=Color3.fromRGB(205,
 local bloom=Lighting:FindFirstChild("KickBloom") or Instance.new("BloomEffect")
 bloom.Name="KickBloom"; bloom.Intensity=0.18; bloom.Size=24; bloom.Threshold=1.35; bloom.Parent=Lighting
 
+local spawn=Instance.new("SpawnLocation"); spawn.Name="AcademySpawn"; spawn.Size=Vector3.new(8,1,8)
+spawn.Position=Vector3.new(0,2,28); spawn.Transparency=0.4; spawn.Color=lime
+spawn.Anchored=true; spawn.Neutral=true; spawn.Parent=world
+for _,obj in ipairs(Workspace:GetDescendants()) do
+ if obj:IsA("SpawnLocation") and obj~=spawn then obj.Enabled=false end
+end
+
 for index,s in ipairs(C.Stadiums) do
  local folder=Instance.new("Folder"); folder.Name=string.format("%02d_%s",index,s.Name); folder.Parent=world
  local x=(index-1)*C.World.Spacing
@@ -91,6 +98,15 @@ for index,s in ipairs(C.Stadiums) do
   block("PortalLight",Vector3.new(0.5,26,3.1),at(dx,15,-46),color,Enum.Material.Neon)
  end
  block("PortalBeam",Vector3.new(69,2,3),at(0,30,-46),navy,Enum.Material.Metal)
+ -- Goal frame and side netting leave the launch corridor open.
+ for _,dx in ipairs({-12,12}) do
+  block("GoalPost",Vector3.new(0.55,12,0.55),at(dx,7,-44),white,Enum.Material.Metal)
+  block("GoalDepth",Vector3.new(0.35,0.35,5),at(dx,12.7,-46.5),white,Enum.Material.Metal)
+  for h=2,12,2 do
+   block("NetCord",Vector3.new(0.08,0.08,5),at(dx,h,-46.5),white)
+  end
+ end
+ block("GoalCrossbar",Vector3.new(24.5,0.55,0.55),at(0,12.7,-44),white,Enum.Material.Metal)
  sign(folder,at(0,19,65),s.Name,string.upper(s.Club).."  /  KICK ACADEMY",color)
  for _,dx in ipairs({-37,37}) do
   for _,z in ipairs({-42,61}) do
@@ -185,6 +201,7 @@ for index,s in ipairs(C.Stadiums) do
    block("RunwayEdge",Vector3.new(0.45,0.07,seg),at(dx,1.05,z),color,Enum.Material.Neon)
   end
   cursor-=seg
+  if math.floor((-cursor)/2000)%10==0 then task.wait() end
  end
  local marks={100,250,500}
  for meters=1000,math.floor(length*C.MetersPerStud),1000 do table.insert(marks,meters) end
@@ -192,12 +209,7 @@ for index,s in ipairs(C.Stadiums) do
   local z=12-meters/C.MetersPerStud
   block("DistanceMark",Vector3.new(64,0.05,0.55),at(0,1.06,z),white)
  end
-end
-local spawn=Instance.new("SpawnLocation"); spawn.Name="AcademySpawn"; spawn.Size=Vector3.new(8,1,8)
-spawn.Position=Vector3.new(0,2,28); spawn.Transparency=0.4; spawn.Color=lime
-spawn.Anchored=true; spawn.Neutral=true; spawn.Parent=world
-for _,obj in ipairs(Workspace:GetDescendants()) do
- if obj:IsA("SpawnLocation") and obj~=spawn then obj.Enabled=false end
+ task.wait()
 end
 print("[FootballWorld] Venues ready")
 

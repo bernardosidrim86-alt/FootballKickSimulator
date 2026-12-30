@@ -3,6 +3,8 @@ local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
 local Run=game:GetService("RunService")
 local Collection=game:GetService("CollectionService")
+local Context=game:GetService("ContextActionService")
+local Cinematic=require(script.Parent.CinematicKick)
 local Tween=game:GetService("TweenService")
 local Http=game:GetService("HttpService")
 local WS=game:GetService("Workspace")
@@ -81,7 +83,8 @@ local function refresh()
  if not profile then return end
  local venue=player:GetAttribute("Venue") or 1
  local s=C.Stadiums[venue] or C.Stadiums[1]
- venueLabel.Text=s.Name
+ venueLabel.Text=s.Club.."  /  "..s.Name
+ venueLabel.TextScaled=true
  statLabel.Text=string.format("Força %d   •   Estádios %d/%d",profile.Stats.Strength,profile.Unlocked,#C.Stadiums)
  record.Text=string.format("Recorde  %.0f m",profile.BestDistance)
  local si,ri=profile.Equipped:match("^(%d+):(%d+)$")
@@ -103,7 +106,9 @@ local function notify(msg)
 end
 local selected="Strength"
 local training, charge, chargeHeld, trainPending=false,nil,false,false
-local follow, oldType, oldSubject, flightName=false,nil,nil,nil
+local follow=false
+local flightActive=false
+local lastStrike=0
 local activePage
 local function close()
  if modal then modal:Destroy(); modal=nil; list=nil end
@@ -163,7 +168,7 @@ local function stadiumPage()
  for i,s in ipairs(C.Stadiums) do
   local index=i
   local unlocked=profile and i<=profile.Unlocked
-  row(s.Name,unlocked and ("Marco "..s.Distance.." m") or ("Bloqueado · "..s.Distance.." m"),s.Color,
+  row(s.Club,s.Name.."  ·  "..s.Distance.." m"..(unlocked and "" or "  ·  Bloqueado"),s.Color,
    unlocked and "Abrir" or "Fechado",function()
     if unlocked then stadiumDetail(index) end
    end)
@@ -255,28 +260,40 @@ local function trainAction()
  end
 end
 local function startKick()
- if chargeHeld then return end
- chargeHeld=true; action:FireServer("KickStart")
+ if chargeHeld or flightActive then return end
+ if not profile then notify("Carregando perfil..."); return end
+ chargeHeld=true
+ Cinematic.Charge(player.Character)
+ action:FireServer("KickStart")
 end
 local function endKick()
  if not chargeHeld then return end
- chargeHeld=false
- local cam=WS.CurrentCamera
- local side=cam and cam.CFrame.LookVector.X or 0
- action:FireServer("KickEnd",side)
- charge=nil; meter.Visible=training~=false
+ chargeHeld=false; charge=nil
+ lastStrike=os.clock()
+ Cinematic.Strike(player.Character)
+ action:FireServer("KickEnd",0)
+ meter.Visible=training~=false
 end
 train.Activated:Connect(trainAction)
-kick.InputBegan:Connect(function(i)
- if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then startKick() end
+kick.Text="CHUTAR  /  [F]"
+kick.Activated:Connect(function()
+ if flightActive or not profile then return end
+ lastStrike=os.clock()
+ Cinematic.Strike(player.Character)
+ action:FireServer("KickTap")
 end)
-UIS.InputEnded:Connect(function(i)
- if i.KeyCode==Enum.KeyCode.F or i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then endKick() end
-end)
+Context:BindActionAtPriority("FootballKick",function(_,state)
+ if UIS:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+ if state==Enum.UserInputState.Begin then startKick()
+ elseif state==Enum.UserInputState.End then endKick()
+ elseif state==Enum.UserInputState.Cancel then
+  chargeHeld=false; charge=nil; Cinematic.Cancel(player.Character)
+ end
+ return Enum.ContextActionResult.Sink
+end,false,Enum.ContextActionPriority.High.Value,Enum.KeyCode.F,Enum.KeyCode.ButtonR2)
 UIS.InputBegan:Connect(function(i,processed)
  if processed then return end
  if i.KeyCode==Enum.KeyCode.E then trainAction()
- elseif i.KeyCode==Enum.KeyCode.F then startKick()
  elseif i.KeyCode==Enum.KeyCode.Escape then close() end
 end)
 local followExit=button(root,"Voltar câmera",UDim2.new(0.5,-70,0,68),UDim2.fromOffset(140,34),colors.raised,function()
@@ -284,11 +301,8 @@ local followExit=button(root,"Voltar câmera",UDim2.new(0.5,-70,0,68),UDim2.from
 end)
 followExit.Visible=false
 local function stopFollow()
- if follow then
-  local cam=WS.CurrentCamera
-  if cam then cam.CameraType=oldType or Enum.CameraType.Custom; cam.CameraSubject=oldSubject end
- end
- follow=false; flightName=nil; followExit.Visible=false
+ Cinematic.StopCamera()
+ follow=false; followExit.Visible=false
 end
 followExit.Activated:Connect(stopFollow)
 local function sound(kind)
@@ -325,20 +339,27 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
   sound("Train"); animate("Train"); notify(statNames[a].." +"..b..(c and "  •  Timing perfeito!" or ""))
   local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
   if r then burst(r.Position,colors.lime) end
- elseif kind=="Charge" then charge=a; meter.Visible=true
+ elseif kind=="Charge" then
+  if chargeHeld then charge=a; meter.Visible=true end
  elseif kind=="Flight" then
-  charge=nil; meter.Visible=training~=false; sound("Kick"); animate("Kick")
-  local ball=WS:FindFirstChild(a)
+  flightActive=true; charge=nil; chargeHeld=false; meter.Visible=training~=false; sound("Kick")
+  if os.clock()-lastStrike>0.5 then Cinematic.Strike(player.Character) end
+  local ball=WS:FindFirstChild(a) or WS:WaitForChild(a,2)
   if ball and ball:IsA("BasePart") then
-   burst(ball.Position,colors.lime)
-   stopFollow()
-   local cam=WS.CurrentCamera
-   oldType,oldSubject=cam.CameraType,cam.CameraSubject
-   flightName=a; follow=true; followExit.Visible=true; cam.CameraType=Enum.CameraType.Scriptable
+   follow=Cinematic.Follow(ball,player.Character,c)
+   followExit.Visible=follow
   end
   if b then notify("Chute perfeito!") end
+ elseif kind=="KickVisual" then
+  if a~=player.UserId and typeof(b)=="Vector3" then
+   local other=Players:GetPlayerByUserId(a)
+   local cam=WS.CurrentCamera
+   if other and cam and (cam.CFrame.Position-b).Magnitude<160 then
+    Cinematic.Strike(other.Character); Cinematic.Impact(b)
+   end
+  end
  elseif kind=="Result" then
-  stopFollow()
+  flightActive=false; stopFollow()
   page("Resultado do chute")
   row("Distância",string.format("%.0f metros",a),colors.lime,nil,nil)
   row("Recompensa","+"..b.." moedas",colors.blue,nil,nil)
@@ -392,14 +413,9 @@ Run.RenderStepped:Connect(function(dt)
   meterFill.BackgroundColor3=math.abs(value-0.84)<=tolerance and colors.lime or colors.blue
  elseif not charge and not training then meter.Visible=false end
  if follow then
-  local ball=WS:FindFirstChild(flightName)
-  local cam=WS.CurrentCamera
-  if ball and cam then
-   local pos=ball.Position
-   cam.CFrame=cam.CFrame:Lerp(CFrame.lookAt(pos+Vector3.new(9,6,16),pos),0.16)
-   meter.Visible=true; meterText.Text=string.format("DISTÂNCIA  /  %d m",player:GetAttribute("FlightMeters") or 0)
-   meterFill.Size=UDim2.fromScale(1,1)
-  else stopFollow() end
+  meter.Visible=true
+  meterText.Text=string.format("DISTÂNCIA  /  %d m",player:GetAttribute("FlightMeters") or 0)
+  meterFill.Size=UDim2.fromScale(1,1)
  end
 end)
 player:GetAttributeChangedSignal("Profile"):Connect(function() refresh(); redraw() end)
@@ -408,7 +424,7 @@ player:GetAttributeChangedSignal("SessionOnly"):Connect(function()
  if player:GetAttribute("SessionOnly") then notify("Progresso disponível apenas nesta sessão.") end
 end)
 player.CharacterAdded:Connect(function()
- stopFollow(); charge=nil; chargeHeld=false; training=false; trainPending=false
+ stopFollow(); Cinematic.Cancel(player.Character); flightActive=false; charge=nil; chargeHeld=false; training=false; trainPending=false
  train.Text="Treinar [E]"; meter.Visible=false
 end)
 refresh()
