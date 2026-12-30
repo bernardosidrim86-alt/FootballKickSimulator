@@ -1,24 +1,48 @@
 # Football Kick Simulator
 
-Roblox football simulator built with Luau + Rojo.
+Jogo Roblox de progressão por chutes. Treine atributos, acerte o timing, percorra a pista, desbloqueie estádios e equipe jogadores colecionáveis.
 
-## Controls
-- **E**: train strength.
-- **Hold F, release**: charge and shoot.
-- **Space**: jump.
+## Executar
 
-## Current development build
-- Premium dark sports HUD with strength, coins, distance record and kick charge meter.
-- Server-side training cooldown with clear feedback.
-- Individual player ball, respawn recovery and validated kick requests.
-- First playable venue: Kick Arena, with pitch lines, goals, grandstands, roof canopies, floodlights, scoreboard and stadium lighting.
-- DataStore progression with autosave; persistent saving must be tested in a published private test experience with API access enabled.
+1. Abra a pasta no Rojo e execute `rojo serve`.
+2. Conecte o plugin Rojo no Roblox Studio à porta 34872.
+3. Inicie o teste com Play. Os estádios são construídos pelo servidor durante a inicialização.
 
-## Local workflow
-1. Clone this repository.
-2. Run `rojo serve` from the project folder.
-3. Connect the Roblox Studio Rojo plugin to `localhost:34872`.
-4. Pull updates in GitHub Desktop; Rojo syncs the files into Studio.
+Para testar sem Rojo, execute `./tools/BuildPlace.ps1 -OutputPath ./FootballKickSimulator.rbxlx` no PowerShell e abra o arquivo gerado no Studio. O arquivo é uma cópia para teste. Continue editando os arquivos Luau como fonte principal.
 
-## Important
-This is an active prototype, not a finished commercial release. The Kick Arena is a first in-game environment pass; additional original stadiums, custom mesh assets, player animations, sound design, mobile layout and multiplayer balancing still need dedicated development and Studio testing. Do not use unreviewed Creator Store models or copyrighted club branding without permission.
+## Controles
+
+- **E** ou botão Treinar inicia e finaliza o treino selecionado. Acerte a faixa verde para dobrar o ganho.
+- **R** interage com uma estação de treino próxima. Finalize com E ou pelo botão.
+- **F** ou segure o botão de chute e solte no marcador. A câmera orienta levemente a direção lateral.
+- **Espaço** pula. Os menus permitem trocar o treino, comprar melhorias, visitar estádios e equipar jogadores.
+- Durante o voo, use **Voltar câmera** para continuar explorando.
+
+## Progressão
+
+A distância usa o deslocamento horizontal da bola em studs convertido para metros a 0,28 m por stud. A trajetória é integrada no servidor com gravidade, quique, atrito e limites laterais da pista. A tentativa termina quando a bola para, alcança o limite da pista ou atinge o tempo máximo. A bola retorna à estação depois do resultado.
+
+Os marcos e os atributos estão em `GameConfig`. Cada estádio desbloqueado concede um jogador. Em Estádios, abra um estádio disponível para visitar ou adquirir uma recompensa com moedas. As chances aparecem no painel. Cópias evoluem o card até o nível 5 e depois são convertidas em moedas. O nível e os atributos do jogador equipado influenciam o chute.
+
+## Organização
+
+- `src/ReplicatedStorage/Shared/Config` contém marcos, raridades, custos e parâmetros.
+- `src/ServerScriptService/Server/Services` contém trajetória, chute, dados e testes de gameplay.
+- `WorldBuilder.server.lua` constrói os estádios, pistas e estações.
+- `GameController.client.lua` controla HUD, menus, timing, câmera e efeitos locais.
+- `default.project.json` mantém o mapeamento Rojo.
+
+Os clubes, nomes, uniformes e estádios são fictícios. A geometria e os efeitos visuais são gerados pelo projeto.
+
+## Dados e testes
+
+O serviço de dados migra os campos do protótipo anterior, salva periodicamente e ao sair e evita salvar uma sessão cujo carregamento falhou. Teste a persistência em uma experiência privada publicada com acesso a APIs configurado pelo proprietário. Em Studio, os testes de configuração e trajetória são executados na inicialização e registram `[GameplayTests] Configuration and ballistics passed` no Output.
+
+Verifique também treino, chute completo, retorno da bola, viagem, compra, evolução e equipamento em uma sessão de Play. Use o emulador de dispositivos para conferir toque e dimensões. Teste múltiplos jogadores e reconexão antes de publicar.
+
+## Assets e monetização
+
+Nenhum ID de áudio ou animação externo foi inventado. O movimento local usa juntas do personagem. Para áudio, publique sons licenciados e preencha `C.Audio` com strings `rbxassetid://...` nas chaves `Kick`, `Train`, `Unlock` e `Purchase`. Os sons ficam silenciosos enquanto não houver IDs.
+
+`C.Monetization` reserva tabelas para IDs reais de passes e produtos. Não há checkout nem compras com Robux implementados. Defina produtos e valide suas regras comerciais antes de integrar o processamento de compras. Consulte `docs/AUDITORIA.md` para os limites da validação.
+

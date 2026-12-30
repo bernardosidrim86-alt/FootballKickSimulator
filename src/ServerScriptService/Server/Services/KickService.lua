@@ -1,118 +1,167 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
-
-local KickService = {}
-local lastKick = {}
-local playerBalls = {}
-local config
-local feedbackRemote
-local dataService
-
-local function ballName(player)
-	return config.World.BallNamePrefix .. tostring(player.UserId)
+local Ballistics=require(script.Parent.Ballistics)
+local S = {}
+local config, data, feedback
+local balls, flights, charges, venues, lastKick = {}, {}, {}, {}, {}
+local function now() return Workspace:GetServerTimeNow() end
+local function origin(player)
+ return ((venues[player] or 1)-1)*config.World.Spacing
 end
-
-local function placeBall(ball, root)
-	local forward = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-	if forward.Magnitude < 0.01 then forward = Vector3.new(0, 0, -1) end
-	forward = forward.Unit
-	ball.AssemblyLinearVelocity = Vector3.zero
-	ball.AssemblyAngularVelocity = Vector3.zero
-	ball.CFrame = CFrame.new(root.Position + forward * 4.5 + Vector3.new(0, -1.45, 0))
-	ball.Transparency = 0
-	ball.CanCollide = true
+local function station(player)
+ return Vector3.new(origin(player)+(player.UserId%5-2)*1.8,config.World.BallY,12)
 end
-
-local function createBall(player)
-	local ball = Instance.new("Part")
-	ball.Name = ballName(player)
-	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.new(config.World.BallSize, config.World.BallSize, config.World.BallSize)
-	ball.Material = Enum.Material.SmoothPlastic
-	ball.Color = Color3.fromRGB(248, 249, 245)
-	ball.TopSurface = Enum.SurfaceType.Smooth
-	ball.BottomSurface = Enum.SurfaceType.Smooth
-	ball.CustomPhysicalProperties = PhysicalProperties.new(0.72, 0.42, 0.35, 1, 1)
-	ball.Anchored = false
-	ball.CanCollide = true
-	ball.Parent = Workspace
-	pcall(function() ball:SetNetworkOwner(nil) end)
-	playerBalls[player] = ball
-	return ball
+local function reset(player)
+ local ball=balls[player]
+ if not ball or not ball.Parent then
+  ball=Instance.new("Part")
+  ball.Name="KickBall_"..player.UserId
+  ball.Shape=Enum.PartType.Ball
+  ball.Size=Vector3.new(2.2,2.2,2.2)
+  ball.Color=Color3.fromRGB(248,248,239)
+  ball.Material=Enum.Material.SmoothPlastic
+  ball.Anchored=true
+  ball.CanCollide=false
+  ball.CanTouch=false
+  ball.Parent=Workspace
+  for n=0,9 do
+   local y=1-2*(n+0.5)/10
+   local a=n*math.pi*(3-math.sqrt(5))
+   local radial=Vector3.new(math.sqrt(1-y*y)*math.cos(a),y,math.sqrt(1-y*y)*math.sin(a))
+   local panel=Instance.new("Part")
+   panel.Name="BallPanel"; panel.Shape=Enum.PartType.Ball
+   panel.Size=Vector3.new(0.73,0.73,0.16)
+   panel.Color=Color3.fromRGB(24,40,57); panel.Material=Enum.Material.SmoothPlastic
+   panel.CanCollide=false; panel.CanTouch=false; panel.CanQuery=false; panel.Massless=true
+   panel.CFrame=CFrame.lookAt(radial*1.07,radial*2)
+   panel.Parent=ball
+   local weld=Instance.new("WeldConstraint"); weld.Part0=ball; weld.Part1=panel; weld.Parent=panel
+  end
+  local top=Instance.new("Attachment"); top.Position=Vector3.new(0,0.7,0); top.Parent=ball
+  local bottom=Instance.new("Attachment"); bottom.Position=Vector3.new(0,-0.7,0); bottom.Parent=ball
+  local trail=Instance.new("Trail"); trail.Attachment0=top; trail.Attachment1=bottom
+  trail.Color=ColorSequence.new(Color3.fromRGB(185,255,75),Color3.fromRGB(45,140,255))
+  trail.Lifetime=0.22; trail.Enabled=false; trail.Parent=ball
+  local light=Instance.new("PointLight")
+  light.Color=Color3.fromRGB(170,220,255); light.Brightness=0.5; light.Range=7; light.Parent=ball
+  balls[player]=ball
+ end
+ ball.CFrame=CFrame.new(station(player))
+ local trail=ball:FindFirstChildOfClass("Trail")
+ if trail then trail.Enabled=false end
+ return ball
 end
-
-local function ensureBall(player, character)
-	local root = character:WaitForChild("HumanoidRootPart", 12)
-	if not root or not player.Parent then return end
-	local ball = playerBalls[player]
-	if not ball or not ball.Parent then ball = createBall(player) end
-	placeBall(ball, root)
+function S.Visit(player,index)
+ local p=data.Get(player)
+ if not p or type(index)~="number" or index%1~=0 or index<1 or index>p.Unlocked then return end
+ if flights[player] then return end
+ venues[player]=index
+ charges[player]=nil
+ local char=player.Character
+ if char then char:PivotTo(CFrame.new(origin(player),5,30)) end
+ reset(player)
+ player:SetAttribute("Venue",index)
+ feedback:FireClient(player,"Venue",index)
 end
-
-function KickService.Init(gameConfig, kickRemote, resultRemote, playerDataService)
-	config, feedbackRemote, dataService = gameConfig, resultRemote, playerDataService
-	local function bindPlayer(player)
-		player.CharacterAdded:Connect(function(character)
-			task.wait(0.2)
-			ensureBall(player, character)
-		end)
-		if player.Character then task.spawn(ensureBall, player, player.Character) end
-	end
-	Players.PlayerAdded:Connect(bindPlayer)
-	Players.PlayerRemoving:Connect(function(player)
-		lastKick[player] = nil
-		local ball = playerBalls[player]
-		if ball then ball:Destroy() end
-		playerBalls[player] = nil
-	end)
-	for _, player in ipairs(Players:GetPlayers()) do bindPlayer(player) end
-
-	kickRemote.OnServerEvent:Connect(function(player, aimDirection, timingPower)
-		if typeof(aimDirection) ~= "Vector3" or typeof(timingPower) ~= "number" then return end
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local ball = playerBalls[player]
-		if not root then feedbackRemote:FireClient(player, "AGUARDE SEU PERSONAGEM CARREGAR."); return end
-		if not ball or not ball.Parent then
-			ensureBall(player, character)
-			ball = playerBalls[player]
-		end
-		if not ball then feedbackRemote:FireClient(player, "RECRIANDO A BOLA... TENTE DE NOVO."); return end
-		local now = os.clock()
-		local previous = lastKick[player]
-		if previous and now - previous < config.Kick.Cooldown then return end
-		if (root.Position - ball.Position).Magnitude > config.Kick.MaxDistanceFromBall then placeBall(ball, root) end
-		lastKick[player] = now
-
-		local power = math.clamp(timingPower, config.Kick.MinPower, config.Kick.MaxPower)
-		local direction = Vector3.new(aimDirection.X, 0, aimDirection.Z)
-		if direction.Magnitude < 0.01 then direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z) end
-		direction = direction.Unit
-		local strength = math.clamp(player:GetAttribute("Strength") or 0, 0, config.Training.MaxStrength)
-		local impulse = config.Kick.BaseImpulse + strength * config.Kick.StrengthImpulse
-		local launch = direction * impulse * power + Vector3.new(0, impulse * config.Kick.UpwardImpulse * power, 0)
-		local start = ball.Position
-		ball.AssemblyLinearVelocity = Vector3.zero
-		ball.AssemblyAngularVelocity = Vector3.zero
-		pcall(function() ball:SetNetworkOwner(nil) end)
-		ball:ApplyImpulse(launch * ball.AssemblyMass)
-		feedbackRemote:FireClient(player, "CHUTE!")
-		task.delay(0.7, function()
-			if not ball.Parent or not player.Parent then return end
-			local p = ball.Position
-			local distance = (Vector3.new(p.X, 0, p.Z) - Vector3.new(start.X, 0, start.Z)).Magnitude
-			local reward = dataService.AddKickReward(player, distance)
-			feedbackRemote:FireClient(player, string.format("%.0f STUDS  •  +%d MOEDAS", distance, reward))
-		end)
-		task.delay(config.Kick.ResetAfterSeconds, function()
-			if not ball.Parent or not player.Parent then return end
-			if ball.AssemblyLinearVelocity.Magnitude <= config.Kick.ResetSpeedThreshold then
-				local current = player.Character
-				local currentRoot = current and current:FindFirstChild("HumanoidRootPart")
-				if currentRoot then placeBall(ball, currentRoot) end
-			end
-		end)
-	end)
+function S.Begin(player)
+ if not data.Get(player) or flights[player] then return end
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not root or (root.Position-station(player)).Magnitude>30 then
+  feedback:FireClient(player,"Message","Aproxime-se da bola para chutar.")
+  return
+ end
+ charges[player]=now()
+ feedback:FireClient(player,"Charge",charges[player])
 end
+function S.Release(player,aim)
+ local start=charges[player]; charges[player]=nil
+ if not start or flights[player] then return end
+ local t=now()
+ if lastKick[player] and t-lastKick[player]<config.Kick.Cooldown then return end
+ local p=data.Get(player)
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not p or not root or (root.Position-station(player)).Magnitude>30 then return end
+ lastKick[player]=t
+ local duration=math.max(0,t-start)
+ local phase=(duration/1.2)%2
+ local charge=phase<=1 and phase or 2-phase
+ local equippedStadium,equippedRarity=p.Equipped:match("^(%d+):(%d+)$")
+ local equipped=config.Card(tonumber(equippedStadium) or 1,tonumber(equippedRarity) or 1)
+ local tolerance=0.08+0.002*p.Upgrades.Precision+0.001*p.Stats.Precision+equipped.Precision*0.0003
+ local perfect=math.abs(charge-0.84)<=tolerance
+ local mythic=tonumber(equippedRarity)==6
+ local timing=0.35+0.65*charge+(perfect and (mythic and 0.20 or 0.12) or 0)
+ local stadium,rarity=p.Equipped:match("^(%d+):(%d+)$")
+ local card=config.Card(tonumber(stadium) or 1,tonumber(rarity) or 1)
+ local cardLevel=p.CardLevels[p.Equipped] or 1
+ local speed=(config.Kick.BaseSpeed+p.Stats.Strength*config.Kick.StrengthScale
+  +p.Stats.Power*0.5+p.Upgrades.Strength*18+p.Upgrades.Power*22+card.Strength*0.4)*timing*card.Multiplier*(1+0.04*(cardLevel-1))
+ speed=math.min(speed,config.Kick.MaxSpeed)
+ local side=type(aim)=="number" and math.clamp(aim,-1,1) or 0
+ local stability=1/(1+0.015*p.Upgrades.Control+0.002*p.Stats.Control+card.Control*0.001)
+ local lateral=side*0.22*stability
+ local direction=Vector3.new(lateral,0,-1).Unit
+ local ball=reset(player)
+ local pos=station(player)
+ local trail=ball:FindFirstChildOfClass("Trail")
+ if trail then
+  trail.Enabled=true
+  local r=config.Rarities[tonumber(equippedRarity) or 1]
+  trail.Color=ColorSequence.new(r.Color,Color3.fromRGB(45,140,255))
+ end
+ local velocity=direction*speed+Vector3.new(0,speed*0.28,0)
+ flights[player]={Ball=ball, Pos=pos, Start=pos, Velocity=velocity, Elapsed=0, Roll=0, X=origin(player)}
+ feedback:FireClient(player,"Flight",ball.Name,perfect)
+end
+function S.Init(c,d,f)
+ config,data,feedback=c,d,f
+ local function bind(player)
+  venues[player]=1
+  player:SetAttribute("Venue",1)
+  player.CharacterAdded:Connect(function(character)
+   flights[player]=nil; charges[player]=nil; reset(player)
+   if (venues[player] or 1)>1 then
+    task.defer(function()
+     local root=character:WaitForChild("HumanoidRootPart",10)
+     if root and character.Parent then character:PivotTo(CFrame.new(origin(player),5,30)) end
+    end)
+   end
+  end)
+  if player.Character then reset(player) end
+ end
+ Players.PlayerAdded:Connect(bind)
+ Players.PlayerRemoving:Connect(function(p)
+  if balls[p] then balls[p]:Destroy() end
+  balls[p],flights[p],charges[p],venues[p],lastKick[p]=nil,nil,nil,nil,nil
+ end)
+ for _,p in ipairs(Players:GetPlayers()) do bind(p) end
+ RunService.Heartbeat:Connect(function(dt)
+  for player,flight in pairs(flights) do
+   local remaining=math.min(dt,0.2)
+   local done=false
+   while remaining>0 and not done do
+    local step=math.min(remaining,1/60)
+    remaining-=step
+    flight.Elapsed+=step
+    local pos,v=Ballistics.Step(flight.Pos,flight.Velocity,step,flight.X,config)
+    flight.Pos,flight.Velocity=pos,v
+    done=flight.Elapsed>=config.Kick.MaxSeconds or pos.Z<12-config.World.RunwayLength+30
+     or (Vector3.new(v.X,0,v.Z).Magnitude<2 and pos.Y<=config.World.BallY+0.01)
+   end
+   local pos=flight.Pos
+   flight.Ball.CFrame=CFrame.new(pos)*CFrame.Angles(flight.Elapsed*7,0,0)
+   local delta=Vector3.new(pos.X-flight.Start.X,0,pos.Z-flight.Start.Z)
+   local meters=delta.Magnitude*config.MetersPerStud
+   player:SetAttribute("FlightMeters",math.floor(meters))
+   if done then
+    flights[player]=nil
+    local reward,unlocked=data.FinishKick(player,meters)
+    feedback:FireClient(player,"Result",math.floor(meters),reward or 0,unlocked or {})
+    reset(player)
+   end
+  end
+ end)
+end
+return S
 
-return KickService

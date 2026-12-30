@@ -1,165 +1,406 @@
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-
-local player = Players.LocalPlayer
-local remotes = ReplicatedStorage:WaitForChild("GameRemotes")
-local trainRemote = remotes:WaitForChild("Train")
-local kickRemote = remotes:WaitForChild("Kick")
-local feedbackRemote = remotes:WaitForChild("Feedback")
-
-local C = {
-	ink = Color3.fromRGB(10, 22, 34), panel = Color3.fromRGB(18, 38, 54),
-	panel2 = Color3.fromRGB(29, 55, 73), white = Color3.fromRGB(247, 250, 252),
-	muted = Color3.fromRGB(163, 184, 196), lime = Color3.fromRGB(190, 255, 72),
-	blue = Color3.fromRGB(64, 163, 255), orange = Color3.fromRGB(255, 170, 70),
-}
-
-local pg = player:WaitForChild("PlayerGui")
-local old = pg:FindFirstChild("FootballHUD")
-if old then old:Destroy() end
-local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "FootballHUD", false, true, 30
-gui.Parent = pg
-
-local function round(obj, px)
-	local x = Instance.new("UICorner")
-	x.CornerRadius = UDim.new(0, px)
-	x.Parent = obj
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local UIS=game:GetService("UserInputService")
+local Run=game:GetService("RunService")
+local Collection=game:GetService("CollectionService")
+local Tween=game:GetService("TweenService")
+local Http=game:GetService("HttpService")
+local WS=game:GetService("Workspace")
+local player=Players.LocalPlayer
+local C=require(RS.Shared.Config.GameConfig)
+local rem=RS:WaitForChild("GameRemotes")
+local action=rem:WaitForChild("Action")
+local feedback=rem:WaitForChild("Feedback")
+local colors={ink=Color3.fromRGB(11,23,39),panel=Color3.fromRGB(20,38,59),
+ raised=Color3.fromRGB(31,57,80),white=Color3.fromRGB(244,249,255),
+ muted=Color3.fromRGB(165,187,204),blue=Color3.fromRGB(39,130,255),lime=Color3.fromRGB(187,255,74)}
+local pg=player:WaitForChild("PlayerGui")
+local prior=pg:FindFirstChild("FootballHUD"); if prior then prior:Destroy() end
+local gui=Instance.new("ScreenGui"); gui.Name="FootballHUD"; gui.ResetOnSpawn=false
+gui.IgnoreGuiInset=true; gui.DisplayOrder=20; gui.Parent=pg
+local root=Instance.new("Frame"); root.BackgroundTransparency=1; root.Size=UDim2.fromScale(1,1); root.Parent=gui
+local scale=Instance.new("UIScale"); scale.Parent=root
+local function resize()
+ local cam=WS.CurrentCamera
+ if not cam then return end
+ local v=cam.ViewportSize
+ if v.X<1 or v.Y<1 then return end
+ local k=math.min(1,v.X/580,v.Y/570)
+ scale.Scale=k
+ root.Size=UDim2.fromOffset(v.X/k,v.Y/k)
 end
-local function outline(obj)
-	local s = Instance.new("UIStroke")
-	s.Color, s.Transparency, s.Thickness = Color3.fromRGB(90, 126, 146), 0.45, 1
-	s.Parent = obj
+resize()
+local camera=WS.CurrentCamera
+if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(resize) end
+local function round(o,n)
+ local u=Instance.new("UICorner"); u.CornerRadius=UDim.new(0,n); u.Parent=o
 end
-local function panel(name, size, pos)
-	local f = Instance.new("Frame")
-	f.Name, f.Size, f.Position = name, size, pos
-	f.BackgroundColor3, f.BackgroundTransparency, f.Parent = C.panel, 0.04, gui
-	round(f, 17); outline(f)
-	return f
+local function frame(parent,size,pos,col)
+ local f=Instance.new("Frame"); f.Size=size; f.Position=pos; f.BackgroundColor3=col or colors.panel
+ f.BorderSizePixel=0; f.Parent=parent; round(f,14)
+ local stroke=Instance.new("UIStroke"); stroke.Color=colors.muted; stroke.Transparency=0.76; stroke.Parent=f
+ return f
 end
-local function label(parent, name, text, size, color, font)
-	local t = Instance.new("TextLabel")
-	t.Name, t.Text, t.TextSize = name, text, size
-	t.Font, t.TextColor3, t.BackgroundTransparency = font or Enum.Font.GothamMedium, color or C.white, 1
-	t.TextXAlignment, t.Parent = Enum.TextXAlignment.Left, parent
-	return t
+local function label(parent,txt,size,col,pos,dim,font)
+ local l=Instance.new("TextLabel"); l.BackgroundTransparency=1; l.Text=txt
+ l.TextColor3=col or colors.white; l.TextSize=size; l.Font=font or Enum.Font.GothamMedium
+ l.TextXAlignment=Enum.TextXAlignment.Left; l.Position=pos; l.Size=dim; l.Parent=parent
+ return l
 end
-
-local profile = panel("Profile", UDim2.fromOffset(270, 112), UDim2.fromOffset(20, 20))
-local logo = label(profile, "Logo", "KICK  /  ACADEMY", 12, C.lime, Enum.Font.GothamBlack)
-logo.Position, logo.Size = UDim2.fromOffset(16, 10), UDim2.new(1, -32, 0, 18)
-local strength = label(profile, "Strength", "POTÊNCIA  0 / 100", 21, C.white, Enum.Font.GothamBlack)
-strength.Position, strength.Size = UDim2.fromOffset(16, 34), UDim2.new(1, -32, 0, 30)
-local track = Instance.new("Frame")
-track.Position, track.Size, track.BackgroundColor3, track.Parent = UDim2.fromOffset(16, 78), UDim2.new(1, -32, 0, 9), C.panel2, profile
-round(track, 6)
-local fill = Instance.new("Frame")
-fill.Size, fill.BackgroundColor3, fill.Parent = UDim2.new(0, 0, 1, 0), C.lime, track
-round(fill, 6)
-
-local stats = panel("Stats", UDim2.fromOffset(190, 76), UDim2.new(1, -210, 0, 20))
-local coins = label(stats, "Coins", "◆  0 MOEDAS", 18, C.lime, Enum.Font.GothamBlack)
-coins.Position, coins.Size = UDim2.fromOffset(14, 9), UDim2.new(1, -28, 0, 25)
-local record = label(stats, "Record", "RECORDE  0 STUDS", 10, C.muted, Enum.Font.GothamBold)
-record.Position, record.Size = UDim2.fromOffset(15, 43), UDim2.new(1, -30, 0, 17)
-
-local action = panel("ActionBar", UDim2.fromOffset(354, 74), UDim2.new(0.5, -177, 1, -92))
-local train = Instance.new("TextButton")
-train.Name, train.Position, train.Size = "Train", UDim2.fromOffset(9, 9), UDim2.fromOffset(126, 56)
-train.BackgroundColor3, train.Text = C.lime, "TREINAR  [E]"
-train.TextColor3, train.Font, train.TextSize, train.Parent = C.ink, Enum.Font.GothamBlack, 14, action
-round(train, 13)
-local kick = Instance.new("TextButton")
-kick.Name, kick.Position, kick.Size = "Kick", UDim2.fromOffset(144, 9), UDim2.fromOffset(201, 56)
-kick.BackgroundColor3, kick.Text = C.blue, "SEGURE PARA CHUTAR  [F]"
-kick.TextColor3, kick.Font, kick.TextSize, kick.Parent = C.white, Enum.Font.GothamBold, 12, action
-round(kick, 13)
-
-local meter = panel("KickMeter", UDim2.fromOffset(300, 58), UDim2.new(0.5, -150, 1, -160))
-local meterTitle = label(meter, "Title", "POTÊNCIA DO CHUTE  •  SOLTE PARA FINALIZAR", 9, C.muted, Enum.Font.GothamBold)
-meterTitle.Position, meterTitle.Size = UDim2.fromOffset(13, 6), UDim2.new(1, -26, 0, 14)
-local meterTrack = Instance.new("Frame")
-meterTrack.Position, meterTrack.Size, meterTrack.BackgroundColor3, meterTrack.Parent = UDim2.fromOffset(13, 29), UDim2.new(1, -26, 0, 15), C.panel2, meter
-round(meterTrack, 7)
-local meterFill = Instance.new("Frame")
-meterFill.Size, meterFill.BackgroundColor3, meterFill.Parent = UDim2.new(0, 0, 1, 0), C.blue, meterTrack
-round(meterFill, 7)
-local sweet = Instance.new("Frame")
-sweet.AnchorPoint, sweet.Position, sweet.Size = Vector2.new(0.5, 0), UDim2.new(0.84, 0, 0, 0), UDim2.new(0, 3, 1, 0)
-sweet.BackgroundColor3, sweet.ZIndex, sweet.Parent = C.orange, 4, meterTrack
-
-local toast = panel("Feedback", UDim2.fromOffset(360, 38), UDim2.new(0.5, -180, 0, 112))
-local toastLabel = label(toast, "Message", "E TREINA  •  SEGURE F PARA CHUTAR  •  ESPAÇO PULA", 10, C.white, Enum.Font.GothamBold)
-toastLabel.Position, toastLabel.Size = UDim2.fromOffset(10, 0), UDim2.new(1, -20, 1, 0)
-toastLabel.TextXAlignment = Enum.TextXAlignment.Center
-
-local charge, chargeStart, chargeDuration = false, 0, 1.2
-local toastId = 0
+local function button(parent,txt,pos,dim,col,fn)
+ local b=Instance.new("TextButton"); b.Position=pos; b.Size=dim; b.BackgroundColor3=col or colors.raised
+ b.TextColor3=colors.white; b.Font=Enum.Font.GothamBold; b.TextSize=16; b.Text=txt; b.Parent=parent
+ round(b,10)
+ if fn then b.Activated:Connect(fn) end
+ return b
+end
+local function tween(o,t,props)
+ Tween:Create(o,TweenInfo.new(t,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props):Play()
+end
+local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,16))
+label(hud,"KICK ACADEMY  /  FIELD OPS",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
+local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
+local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
+local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffset(275,20))
+local equippedLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,96),UDim2.fromOffset(275,15))
+local bar=frame(hud,UDim2.fromOffset(272,8),UDim2.fromOffset(14,113),colors.raised)
+local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),colors.lime)
+local nextLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,121),UDim2.fromOffset(270,16))
+local wallet=frame(root,UDim2.fromOffset(192,48),UDim2.new(1,-208,0,16))
+local coins=label(wallet,"",18,colors.lime,UDim2.fromOffset(12,8),UDim2.fromOffset(170,32),Enum.Font.GothamBlack)
+local menu=frame(root,UDim2.fromOffset(152,278),UDim2.new(1,-168,0,76))
+label(menu,"CENTRAL",11,colors.muted,UDim2.fromOffset(12,7),UDim2.fromOffset(128,19),Enum.Font.GothamBold)
+local modal, list, title, filter
+local profile
+local function read()
+ local raw=player:GetAttribute("Profile")
+ if raw then local ok,p=pcall(function() return Http:JSONDecode(raw) end); if ok then profile=p end end
+end
 local function refresh()
-	local s = player:GetAttribute("Strength") or 0
-	strength.Text = string.format("POTÊNCIA  %d / 100", s)
-	fill:TweenSize(UDim2.new(s / 100, 0, 1, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.2, true)
-	coins.Text = "◆  " .. tostring(player:GetAttribute("Coins") or 0) .. " MOEDAS"
-	record.Text = "RECORDE  " .. tostring(player:GetAttribute("BestDistance") or 0) .. " STUDS"
+ read()
+ if not profile then return end
+ local venue=player:GetAttribute("Venue") or 1
+ local s=C.Stadiums[venue] or C.Stadiums[1]
+ venueLabel.Text=s.Name
+ statLabel.Text=string.format("Força %d   •   Estádios %d/%d",profile.Stats.Strength,profile.Unlocked,#C.Stadiums)
+ record.Text=string.format("Recorde  %.0f m",profile.BestDistance)
+ local si,ri=profile.Equipped:match("^(%d+):(%d+)$")
+ if si and ri then equippedLabel.Text="Em campo  /  "..C.Card(tonumber(si),tonumber(ri)).Name end
+ coins.Text="◆  "..tostring(profile.Coins)
+ local n=C.Stadiums[profile.Unlocked+1]
+ local progress=n and math.clamp(profile.BestDistance/n.Distance,0,1) or 1
+ tween(fill,0.25,{Size=UDim2.fromScale(progress,1)})
+ nextLabel.Text=n and ("Próximo marco  •  "..n.Distance.." m") or "Todos os estádios liberados"
 end
-local function notify(message)
-	toastId += 1
-	local thisId = toastId
-	toastLabel.Text = tostring(message)
-	task.delay(3, function()
-		if toastId == thisId then toastLabel.Text = "E TREINA  •  SEGURE F PARA CHUTAR  •  ESPAÇO PULA" end
-	end)
+local toast=frame(root,UDim2.fromOffset(350,42),UDim2.new(0.5,-175,0,18),colors.ink)
+local toastText=label(toast,"",13,colors.white,UDim2.fromOffset(10,0),UDim2.new(1,-20,1,0),Enum.Font.GothamBold)
+toastText.TextXAlignment=Enum.TextXAlignment.Center; toast.Visible=false
+local toastId=0
+local function notify(msg)
+ toastId+=1; local id=toastId
+ toastText.Text=tostring(msg); toast.Visible=true
+ task.delay(3,function() if id==toastId then toast.Visible=false end end)
 end
-local function doTrain() trainRemote:FireServer() end
-local function startCharge()
-	if charge then return end
-	charge, chargeStart = true, os.clock()
-	kick.Text = "CARREGANDO..."
+local selected="Strength"
+local training, charge, chargeHeld, trainPending=false,nil,false,false
+local follow, oldType, oldSubject, flightName=false,nil,nil,nil
+local activePage
+local function close()
+ if modal then modal:Destroy(); modal=nil; list=nil end
+ activePage=nil
 end
-local function fireKick()
-	if not charge then return end
-	charge = false
-	local camera = workspace.CurrentCamera
-	if not camera then return end
-	local power = math.clamp((os.clock() - chargeStart) / chargeDuration, 0.18, 1)
-	local look = camera.CFrame.LookVector
-	local dir = Vector3.new(look.X, 0, look.Z)
-	if dir.Magnitude < 0.01 then dir = Vector3.new(0, 0, -1) end
-	kickRemote:FireServer(dir.Unit, power)
-	kick.Text = "SEGURE PARA CHUTAR  [F]"
-	meterFill.Size = UDim2.new(0, 0, 1, 0)
+local function page(name)
+ close(); activePage=name
+ modal=frame(root,UDim2.fromOffset(470,390),UDim2.new(0.5,-235,0.5,-195),colors.ink)
+ title=label(modal,name,22,colors.white,UDim2.fromOffset(18,10),UDim2.fromOffset(250,34),Enum.Font.GothamBlack)
+ button(modal,"×",UDim2.fromOffset(421,12),UDim2.fromOffset(34,34),colors.raised,close)
+ list=Instance.new("ScrollingFrame"); list.Position=UDim2.fromOffset(14,58); list.Size=UDim2.fromOffset(442,318)
+ list.BackgroundTransparency=1; list.BorderSizePixel=0; list.ScrollBarThickness=4
+ list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.CanvasSize=UDim2.new(); list.Parent=modal
+ local layout=Instance.new("UIListLayout"); layout.Padding=UDim.new(0,8); layout.Parent=list
 end
-
-train.Activated:Connect(doTrain)
-kick.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then startCharge() end
+local function row(heading,detail,col,caption,fn)
+ local r=frame(list,UDim2.new(1,-8,0,65),UDim2.new(),colors.panel)
+ local stripe=frame(r,UDim2.fromOffset(4,43),UDim2.fromOffset(8,11),col or colors.blue)
+ label(r,heading,15,colors.white,UDim2.fromOffset(20,7),UDim2.fromOffset(285,24),Enum.Font.GothamBold)
+ label(r,detail,11,colors.muted,UDim2.fromOffset(20,32),UDim2.fromOffset(290,23))
+ if caption then button(r,caption,UDim2.fromOffset(320,13),UDim2.fromOffset(104,39),colors.raised,fn) end
+end
+local statNames={Strength="Força",Power="Potência",Precision="Precisão",Control="Controle"}
+local function trainingPage()
+ page("Treinamento")
+ for _,stat in ipairs(C.Training.Stats) do
+  local id=stat
+  row(statNames[id], "Nível "..(profile and profile.Stats[id] or 0),colors.lime,"Treinar",function()
+   selected=id; close(); action:FireServer("TrainStart",id); trainPending=true
+  end)
+ end
+end
+local function upgradesPage()
+ page("Melhorias")
+ if not profile then return end
+ for _,u in ipairs(C.Upgrades) do
+  local id=u.Id; local level=profile.Upgrades[id]; local cost=C.UpgradeCost(u.Base,level)
+  row(u.Name.."  ·  "..level,u.Description,colors.blue,level>=20 and "Máximo" or tostring(cost).." ◆",function()
+   action:FireServer("Buy",id)
+  end)
+ end
+end
+local function stadiumDetail(index)
+ page(C.Stadiums[index].Name)
+ local s=C.Stadiums[index]
+ row(s.Club,"Marco "..s.Distance.." m",s.Color,nil,nil)
+ row("Viagem","Retorne à área de chute",s.Color,"Visitar",function()
+  action:FireServer("Visit",index); close()
+ end)
+ row("Recompensa","Chance conforme raridade",s.Color,C.PackCost(index).." ◆",function()
+  action:FireServer("Pack",index)
+ end)
+ for _,r in ipairs(C.Rarities) do row(r.Name,tostring(r.Weight).."% de chance",r.Color,nil,nil) end
+end
+local function stadiumPage()
+ page("Estádios")
+ for i,s in ipairs(C.Stadiums) do
+  local index=i
+  local unlocked=profile and i<=profile.Unlocked
+  row(s.Name,unlocked and ("Marco "..s.Distance.." m") or ("Bloqueado · "..s.Distance.." m"),s.Color,
+   unlocked and "Abrir" or "Fechado",function()
+    if unlocked then stadiumDetail(index) end
+   end)
+ end
+end
+local function collectionPage()
+ page("Coleção")
+ button(modal,filter and C.Rarities[filter].Name or "Todas",UDim2.fromOffset(277,12),UDim2.fromOffset(130,32),colors.raised,function()
+  filter=(filter or 0)+1
+  if filter>#C.Rarities then filter=nil end
+  collectionPage()
+ end)
+ if not profile then return end
+ for i=1,#C.Stadiums do
+  for rarity=1,#C.Rarities do
+   local card=C.Card(i,rarity)
+   if profile.Cards[card.Id] and (not filter or filter==rarity) then
+    local col=C.Rarities[rarity].Color
+    local r=frame(list,UDim2.new(1,-8,0,90),UDim2.new(),colors.panel)
+    local badge=frame(r,UDim2.fromOffset(53,68),UDim2.fromOffset(9,11),col)
+    local shirt=frame(badge,UDim2.fromOffset(29,30),UDim2.fromOffset(12,22),colors.ink)
+    frame(shirt,UDim2.fromOffset(8,13),UDim2.fromOffset(-5,1),colors.ink)
+    frame(shirt,UDim2.fromOffset(8,13),UDim2.fromOffset(26,1),colors.ink)
+    label(r,card.Name,14,colors.white,UDim2.fromOffset(72,6),UDim2.fromOffset(235,21),Enum.Font.GothamBold)
+    label(r,string.format("%s  ·  OVR %d  ·  ×%.2f",C.Rarities[rarity].Name,card.Overall,card.Multiplier),
+     11,col,UDim2.fromOffset(72,30),UDim2.fromOffset(245,18))
+    label(r,string.format("Nível %d  ·  F %d  P %d  C %d",profile.CardLevels[card.Id] or 1,card.Strength,card.Precision,card.Control),
+     11,colors.muted,UDim2.fromOffset(72,51),UDim2.fromOffset(240,18))
+    button(r,profile.Equipped==card.Id and "Ativo" or "Equipar",UDim2.fromOffset(320,24),UDim2.fromOffset(104,39),colors.raised,function()
+     action:FireServer("Equip",card.Id)
+    end)
+   end
+  end
+ end
+end
+button(menu,"Treinos",UDim2.fromOffset(9,30),UDim2.fromOffset(134,52),colors.raised,trainingPage)
+button(menu,"Coleção",UDim2.fromOffset(9,88),UDim2.fromOffset(134,52),colors.raised,collectionPage)
+button(menu,"Melhorias",UDim2.fromOffset(9,146),UDim2.fromOffset(134,52),colors.raised,upgradesPage)
+button(menu,"Estádios",UDim2.fromOffset(9,204),UDim2.fromOffset(134,52),colors.raised,stadiumPage)
+local function redraw()
+ if activePage=="Melhorias" then upgradesPage()
+ elseif activePage=="Coleção" then collectionPage()
+ elseif activePage=="Estádios" then stadiumPage()
+ elseif activePage=="Treinamento" then trainingPage() end
+end
+local controls=frame(root,UDim2.fromOffset(354,78),UDim2.new(0.5,-177,1,-96))
+local train=button(controls,"Treinar [E]",UDim2.fromOffset(8,8),UDim2.fromOffset(128,62),colors.raised)
+local kick=button(controls,"Segure para chutar [F]",UDim2.fromOffset(143,8),UDim2.fromOffset(203,62),colors.blue)
+local meter=frame(root,UDim2.fromOffset(320,58),UDim2.new(0.5,-160,1,-165),colors.ink)
+local meterText=label(meter,"",11,colors.muted,UDim2.fromOffset(12,3),UDim2.fromOffset(295,20),Enum.Font.GothamBold)
+local track=frame(meter,UDim2.fromOffset(296,11),UDim2.fromOffset(12,32),colors.raised)
+local meterFill=frame(track,UDim2.fromScale(0,1),UDim2.fromScale(0,0),colors.blue)
+local target=frame(track,UDim2.fromOffset(3,15),UDim2.new(0.84,-1,0,-2),colors.lime)
+meter.Visible=false
+local function animate(kind)
+ local char=player.Character
+ if not char then return end
+ local joint
+ local names=kind=="Kick" and {"RightHip","Right Hip"} or {"RightShoulder","Right Shoulder"}
+ for _,n in ipairs(names) do
+  joint=char:FindFirstChild(n,true)
+  if joint and joint:IsA("Motor6D") then break end
+  joint=nil
+ end
+ if not joint then return end
+ local original=joint.C0
+ tween(joint,0.12,{C0=original*CFrame.Angles(-0.8,0,0)})
+ task.delay(0.13,function()
+  if not joint.Parent then return end
+  tween(joint,0.12,{C0=original*CFrame.Angles(0.9,0,0)})
+  task.delay(0.14,function() if joint.Parent then tween(joint,0.16,{C0=original}) end end)
+ end)
+end
+local function burst(pos,col)
+ for i=1,12 do
+  local p=Instance.new("Part"); p.Size=Vector3.new(0.18,0.18,0.65); p.Material=Enum.Material.Neon
+  p.Color=col; p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CFrame=CFrame.new(pos)
+  p.Parent=WS
+  local d=Vector3.new(math.random(-8,8),math.random(2,10),math.random(-8,8))
+  tween(p,0.45,{Position=pos+d,Transparency=1})
+  task.delay(0.5,function() p:Destroy() end)
+ end
+end
+local function trainAction()
+ if training then action:FireServer("TrainEnd"); training=false; trainPending=false; meter.Visible=charge~=nil
+ elseif not trainPending then
+  trainPending=true; action:FireServer("TrainStart",selected)
+  task.delay(2,function() trainPending=false end)
+ end
+end
+local function startKick()
+ if chargeHeld then return end
+ chargeHeld=true; action:FireServer("KickStart")
+end
+local function endKick()
+ if not chargeHeld then return end
+ chargeHeld=false
+ local cam=WS.CurrentCamera
+ local side=cam and cam.CFrame.LookVector.X or 0
+ action:FireServer("KickEnd",side)
+ charge=nil; meter.Visible=training~=false
+end
+train.Activated:Connect(trainAction)
+kick.InputBegan:Connect(function(i)
+ if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then startKick() end
 end)
-kick.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then fireKick() end
+UIS.InputEnded:Connect(function(i)
+ if i.KeyCode==Enum.KeyCode.F or i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then endKick() end
 end)
-UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then return end
-	if input.KeyCode == Enum.KeyCode.E then doTrain()
-	elseif input.KeyCode == Enum.KeyCode.F then startCharge() end
+UIS.InputBegan:Connect(function(i,processed)
+ if processed then return end
+ if i.KeyCode==Enum.KeyCode.E then trainAction()
+ elseif i.KeyCode==Enum.KeyCode.F then startKick()
+ elseif i.KeyCode==Enum.KeyCode.Escape then close() end
 end)
-UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.F then fireKick() end
+local followExit=button(root,"Voltar câmera",UDim2.new(0.5,-70,0,68),UDim2.fromOffset(140,34),colors.raised,function()
+ -- The camera is restored by the handler installed below.
 end)
-RunService.RenderStepped:Connect(function()
-	if charge then
-		local p = math.clamp((os.clock() - chargeStart) / chargeDuration, 0, 1)
-		meterFill.Size = UDim2.new(p, 0, 1, 0)
-		meterFill.BackgroundColor3 = (p >= 0.78 and p <= 0.9) and C.lime or C.blue
-	end
+followExit.Visible=false
+local function stopFollow()
+ if follow then
+  local cam=WS.CurrentCamera
+  if cam then cam.CameraType=oldType or Enum.CameraType.Custom; cam.CameraSubject=oldSubject end
+ end
+ follow=false; flightName=nil; followExit.Visible=false
+end
+followExit.Activated:Connect(stopFollow)
+local function sound(kind)
+ local id=C.Audio[kind]
+ if type(id)~="string" or id=="" then return end
+ local s=Instance.new("Sound"); s.SoundId=id; s.Volume=0.65; s.Parent=gui
+ s:Play(); game:GetService("Debris"):AddItem(s,10)
+end
+local function rewardCard(index,rarity,discovery,level,evolved)
+ local card=C.Card(index,rarity)
+ local r=C.Rarities[rarity]
+ page(discovery and "Estádio descoberto!" or (evolved and "Jogador evoluiu!" or "Recompensa"))
+ local banner=frame(list,UDim2.new(1,-8,0,175),UDim2.new(),r.Color)
+ local headline=label(banner,discovery and C.Stadiums[index].Name or r.Name,23,colors.ink,
+  UDim2.fromOffset(16,12),UDim2.fromOffset(390,36),Enum.Font.GothamBlack)
+ label(banner,card.Name..(level and ("  ·  Nível "..level) or ""),17,colors.ink,UDim2.fromOffset(16,53),UDim2.fromOffset(390,27),Enum.Font.GothamBold)
+ label(banner,string.format("%s  ·  OVR %d  ·  ×%.2f",r.Name,card.Overall,card.Multiplier),14,colors.ink,
+  UDim2.fromOffset(16,84),UDim2.fromOffset(390,24))
+ button(banner,"Equipar jogador",UDim2.fromOffset(16,122),UDim2.fromOffset(160,39),colors.ink,function()
+  action:FireServer("Equip",card.Id); close()
+ end)
+ banner.Size=UDim2.new(1,-8,0,120)
+ tween(banner,0.3,{Size=UDim2.new(1,-8,0,175)})
+ sound("Unlock")
+end
+feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
+ if kind=="Message" then
+  if a=="Melhoria adquirida!" then sound("Purchase") end
+  notify(a)
+ elseif kind=="TrainStart" then
+  selected=a; training=b; trainPending=false; meter.Visible=true; train.Text="Finalizar [E]"
+ elseif kind=="TrainResult" then
+  training=false; train.Text="Treinar [E]"; meter.Visible=charge~=nil
+  sound("Train"); animate("Train"); notify(statNames[a].." +"..b..(c and "  •  Timing perfeito!" or ""))
+  local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if r then burst(r.Position,colors.lime) end
+ elseif kind=="Charge" then charge=a; meter.Visible=true
+ elseif kind=="Flight" then
+  charge=nil; meter.Visible=training~=false; sound("Kick"); animate("Kick")
+  local ball=WS:FindFirstChild(a)
+  if ball and ball:IsA("BasePart") then
+   burst(ball.Position,colors.lime)
+   stopFollow()
+   local cam=WS.CurrentCamera
+   oldType,oldSubject=cam.CameraType,cam.CameraSubject
+   flightName=a; follow=true; followExit.Visible=true; cam.CameraType=Enum.CameraType.Scriptable
+  end
+  if b then notify("Chute perfeito!") end
+ elseif kind=="Result" then
+  stopFollow()
+  page("Resultado do chute")
+  row("Distância",string.format("%.0f metros",a),colors.lime,nil,nil)
+  row("Recompensa","+"..b.." moedas",colors.blue,nil,nil)
+  if c then
+   for _,card in ipairs(c) do
+    row(C.Stadiums[card.Stadium].Name,"Estádio descoberto",C.Stadiums[card.Stadium].Color,"Ver card",function()
+     rewardCard(card.Stadium,card.Rarity,true,card.Level,card.Evolved)
+    end)
+   end
+   if #c>0 then sound("Unlock") end
+  end
+ elseif kind=="Reward" then rewardCard(a,b,false,c,d)
+ elseif kind=="Venue" then refresh(); notify("Chegada a "..C.Stadiums[a].Name) end
 end)
-for _, attr in ipairs({"Strength", "Coins", "BestDistance"}) do player:GetAttributeChangedSignal(attr):Connect(refresh) end
-feedbackRemote.OnClientEvent:Connect(notify)
+local flags={}
+local function addFlag(f) if f:IsA("BasePart") then flags[f]=f.CFrame end end
+for _,f in ipairs(Collection:GetTagged("VenueFlag")) do addFlag(f) end
+Collection:GetInstanceAddedSignal("VenueFlag"):Connect(addFlag)
+Collection:GetInstanceRemovedSignal("VenueFlag"):Connect(function(f) flags[f]=nil end)
+local flagClock=0
+Run.RenderStepped:Connect(function(dt)
+ flagClock+=dt
+ if flagClock>=0.08 then
+  flagClock=0
+  local cam=WS.CurrentCamera
+  if cam then
+   for flag,base in pairs(flags) do
+    if (cam.CFrame.Position-base.Position).Magnitude<220 then
+     flag.CFrame=base*CFrame.Angles(0,math.sin(os.clock()*3+base.Position.X)*0.12,0)
+    end
+   end
+  end
+ end
+ local t=WS:GetServerTimeNow()
+ local value
+ if charge and chargeHeld then
+  local phase=((t-charge)/1.2)%2; value=phase<=1 and phase or 2-phase
+  meterText.Text="CHUTE  /  solte no marcador"
+ elseif training then
+  local phase=((t-training)/C.Training.Duration)%2; value=phase<=1 and phase or 2-phase
+  meterText.Text="TREINO  /  finalize no marcador"
+ end
+ if value then
+  meterFill.Size=UDim2.fromScale(value,1)
+  meterFill.BackgroundColor3=math.abs(value-0.84)<0.1 and colors.lime or colors.blue
+ elseif not charge and not training then meter.Visible=false end
+ if follow then
+  local ball=WS:FindFirstChild(flightName)
+  local cam=WS.CurrentCamera
+  if ball and cam then
+   local pos=ball.Position
+   cam.CFrame=cam.CFrame:Lerp(CFrame.lookAt(pos+Vector3.new(9,6,16),pos),0.16)
+   meter.Visible=true; meterText.Text=string.format("DISTÂNCIA  /  %d m",player:GetAttribute("FlightMeters") or 0)
+   meterFill.Size=UDim2.fromScale(1,1)
+  else stopFollow() end
+ end
+end)
+player:GetAttributeChangedSignal("Profile"):Connect(function() refresh(); redraw() end)
+player:GetAttributeChangedSignal("Venue"):Connect(refresh)
 player.CharacterAdded:Connect(function()
-	charge = false
-	kick.Text = "SEGURE PARA CHUTAR  [F]"
-	meterFill.Size = UDim2.new(0, 0, 1, 0)
+ stopFollow(); charge=nil; chargeHeld=false; training=false; trainPending=false
+ train.Text="Treinar [E]"; meter.Visible=false
 end)
 refresh()
+

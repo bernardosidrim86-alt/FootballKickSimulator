@@ -1,99 +1,203 @@
-local Lighting = game:GetService("Lighting")
-local Workspace = game:GetService("Workspace")
-local old = Workspace:FindFirstChild("KickAcademyArena")
+local CollectionService=game:GetService("CollectionService")
+local Lighting=game:GetService("Lighting")
+local Workspace=game:GetService("Workspace")
+local C=require(game:GetService("ReplicatedStorage").Shared.Config.GameConfig)
+local old=Workspace:FindFirstChild("FootballWorld")
 if old then old:Destroy() end
-local arena = Instance.new("Folder")
-arena.Name = "KickAcademyArena"
-arena.Parent = Workspace
-
-local function part(name, size, cf, color, material, parent)
- local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color
- p.Material=material or Enum.Material.SmoothPlastic; p.Anchored=true
- p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth; p.Parent=parent or arena
+local world=Instance.new("Folder"); world.Name="FootballWorld"; world.Parent=Workspace
+local navy=Color3.fromRGB(13,28,48)
+local steel=Color3.fromRGB(37,56,76)
+local white=Color3.fromRGB(236,245,243)
+local lime=Color3.fromRGB(185,249,82)
+local grass=Color3.fromRGB(38,128,71)
+local function part(parent,name,size,cf,color,material,solid)
+ local p=Instance.new("Part")
+ p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color
+ p.Material=material or Enum.Material.SmoothPlastic
+ p.Anchored=true; p.CanCollide=solid==true; p.CanTouch=false; p.CanQuery=solid==true
+ p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth
+ p.Parent=parent
  return p
 end
-local navy=Color3.fromRGB(12,26,43); local deep=Color3.fromRGB(20,42,61)
-local blue=Color3.fromRGB(37,105,155); local pale=Color3.fromRGB(230,241,244)
-local lime=Color3.fromRGB(181,245,83); local grass=Color3.fromRGB(39,133,77)
-local white=Color3.fromRGB(245,248,239)
-
-Lighting.ClockTime=17.4; Lighting.Brightness=2.2
-Lighting.Ambient=Color3.fromRGB(112,132,151); Lighting.OutdoorAmbient=Color3.fromRGB(130,148,164)
+local function sign(parent,cf,title,subtitle,color)
+ local p=part(parent,"Display",Vector3.new(26,8,0.6),cf,navy,Enum.Material.Metal)
+ local gui=Instance.new("SurfaceGui"); gui.Face=Enum.NormalId.Back; gui.CanvasSize=Vector2.new(800,240); gui.Parent=p
+ local a=Instance.new("TextLabel"); a.Size=UDim2.fromScale(1,0.62); a.BackgroundTransparency=1
+ a.Text=title; a.TextColor3=color; a.Font=Enum.Font.GothamBlack; a.TextScaled=true; a.Parent=gui
+ local b=Instance.new("TextLabel"); b.Position=UDim2.fromScale(0,0.62); b.Size=UDim2.fromScale(1,0.32)
+ b.BackgroundTransparency=1; b.Text=subtitle; b.TextColor3=white; b.Font=Enum.Font.GothamBold; b.TextScaled=true; b.Parent=gui
+end
+Lighting.ClockTime=16.8; Lighting.Brightness=2.1
+Lighting.Ambient=Color3.fromRGB(105,126,150); Lighting.OutdoorAmbient=Color3.fromRGB(130,148,164)
 Lighting.EnvironmentDiffuseScale=0.35; Lighting.EnvironmentSpecularScale=0.55
 local atmosphere=Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-atmosphere.Density=0.18; atmosphere.Offset=0.12; atmosphere.Color=Color3.fromRGB(202,224,235)
-atmosphere.Decay=Color3.fromRGB(82,117,139); atmosphere.Glare=0.12; atmosphere.Haze=1.2; atmosphere.Parent=Lighting
+atmosphere.Density=0.16; atmosphere.Haze=1; atmosphere.Color=Color3.fromRGB(205,226,240); atmosphere.Parent=Lighting
 local bloom=Lighting:FindFirstChild("KickBloom") or Instance.new("BloomEffect")
-bloom.Name="KickBloom"; bloom.Intensity=0.22; bloom.Size=24; bloom.Threshold=1.35; bloom.Parent=Lighting
+bloom.Name="KickBloom"; bloom.Intensity=0.18; bloom.Size=24; bloom.Threshold=1.35; bloom.Parent=Lighting
 
-part("PitchBase",Vector3.new(146,1,94),CFrame.new(0,0.5,0),grass,Enum.Material.Grass)
-for i=0,7 do
- local z=-41+i*11.7
- part("MowingStripe",Vector3.new(146,0.035,5.85),CFrame.new(0,1.02,z),i%2==0 and Color3.fromRGB(46,145,83) or Color3.fromRGB(35,126,72),Enum.Material.Grass)
-end
-local y=1.07
-part("TouchlineNorth",Vector3.new(140,0.12,0.35),CFrame.new(0,y,-43),white)
-part("TouchlineSouth",Vector3.new(140,0.12,0.35),CFrame.new(0,y,43),white)
-part("GoalLineWest",Vector3.new(0.35,0.12,86),CFrame.new(-70,y,0),white)
-part("GoalLineEast",Vector3.new(0.35,0.12,86),CFrame.new(70,y,0),white)
-part("HalfwayLine",Vector3.new(0.25,0.12,86),CFrame.new(0,y,0),white)
-for _,x in ipairs({-70,70}) do
- local sign=x<0 and 1 or -1
- part("PenaltyBox",Vector3.new(18,0.12,48),CFrame.new(x+sign*9,y,0),white)
- part("SixYardBox",Vector3.new(7,0.12,25),CFrame.new(x+sign*3.5,y+0.01,0),white)
-end
-for i=0,23 do
- local a=math.pi*2*i/24; local x,z=math.cos(a)*10,math.sin(a)*10
- part("CenterCircleSegment",Vector3.new(2.9,0.12,0.24),CFrame.new(x,y+0.015,z)*CFrame.Angles(0,-a,0),white)
-end
-part("CenterSpot",Vector3.new(0.8,0.12,0.8),CFrame.new(0,y+0.02,0),white)
-
-for _,x in ipairs({-70,70}) do
- local facing=x<0 and -1 or 1; local gx=x+facing*3.8
- part("GoalCrossbar",Vector3.new(0.45,0.45,24),CFrame.new(gx,9,0),white,Enum.Material.Metal)
- for _,z in ipairs({-12,12}) do part("GoalPost",Vector3.new(0.45,16,0.45),CFrame.new(gx,9,z),white,Enum.Material.Metal) end
- for _,z in ipairs({-12,0,12}) do part("GoalNetSide",Vector3.new(0.12,8,0.12),CFrame.new(gx-facing*5,5,z),pale,Enum.Material.Fabric) end
- for yy=2,8,2 do part("GoalNetBack",Vector3.new(0.12,0.12,24),CFrame.new(gx-facing*5,yy,0),pale,Enum.Material.Fabric) end
-end
-
-for _,side in ipairs({-1,1}) do
- for tier=1,6 do
-  local h=3+tier*3; local x=side*(82+tier*2.1)
-  part("SideStandTier",Vector3.new(24,2.2,118),CFrame.new(x,h,0),tier%2==0 and deep or navy,Enum.Material.Concrete)
-  part("SeatBand",Vector3.new(21,0.8,114),CFrame.new(x-side*1.5,h+1.45,0),tier%2==0 and blue or Color3.fromRGB(34,83,119))
+for index,s in ipairs(C.Stadiums) do
+ local folder=Instance.new("Folder"); folder.Name=string.format("%02d_%s",index,s.Name); folder.Parent=world
+ local x=(index-1)*C.World.Spacing
+ local color=s.Color
+ local function at(dx,y,z) return CFrame.new(x+dx,y,z) end
+ local function block(name,size,cf,col,mat,solid) return part(folder,name,size,cf,col,mat,solid) end
+ block("Pitch",Vector3.new(76,2,120),at(0,0,13),grass,Enum.Material.Grass,true)
+ for n=0,9 do
+  block("MownGrass",Vector3.new(65,0.04,11.8),at(0,1.02,-40+n*11.8),
+   n%2==0 and Color3.fromRGB(46,144,78) or grass,Enum.Material.Grass)
  end
- part("GrandstandFacade",Vector3.new(2.5,23,120),CFrame.new(side*70,13,0),deep,Enum.Material.Concrete)
- part("RoofCanopy",Vector3.new(34,2.2,126),CFrame.new(side*91,29,0),navy,Enum.Material.Metal)
- part("RoofAccent",Vector3.new(34,0.35,126),CFrame.new(side*91,30.2,0),lime,Enum.Material.Neon)
- for _,z in ipairs({-54,0,54}) do part("RoofPillar",Vector3.new(1.4,25,1.4),CFrame.new(side*77,15,z),pale,Enum.Material.Metal) end
-end
-for _,endSide in ipairs({-1,1}) do
- for tier=1,5 do
-  local h=3+tier*3; local z=endSide*(57+tier*2)
-  part("EndStandTier",Vector3.new(112,2.2,19),CFrame.new(0,h,z),tier%2==0 and deep or navy,Enum.Material.Concrete)
-  part("EndSeatBand",Vector3.new(108,0.8,16),CFrame.new(0,h+1.45,z-endSide*1.2),blue)
+ for _,dx in ipairs({-32,32}) do block("Touchline",Vector3.new(0.25,0.05,112),at(dx,1.06,10),white) end
+ for _,z in ipairs({-45,12,66}) do block("PitchLine",Vector3.new(64,0.05,0.25),at(0,1.06,z),white) end
+ for n=0,23 do
+  local a=n*math.pi/12
+  block("CenterCircle",Vector3.new(2.1,0.05,0.22),at(8*math.cos(a),1.07,12+8*math.sin(a))*CFrame.Angles(0,-a-math.pi/2,0),white)
+ end
+ -- Side stands vary in height, seating rhythm and roof construction.
+ local tiers=4+(index%3)
+ for _,side in ipairs({-1,1}) do
+  for tier=1,tiers do
+   local dx=side*(42+tier*2.7)
+   local height=1+tier*(2.1+(index%4)*0.35)
+   block("ConcreteTier",Vector3.new(13,2.1,116),at(dx,height,12),tier%2==0 and steel or navy,Enum.Material.Concrete,true)
+   for segment=0,5 do
+    block("SeatSection",Vector3.new(8,0.7,16),at(dx-side*1.1,height+1.35,-35+segment*19),
+     segment%3==0 and white or color)
+   end
+  end
+  local roofY=tiers*(2.1+(index%4)*0.35)+8
+  local roofX=side*(50+tiers*1.7)
+  if index%3==0 then
+   for z=-40,62,17 do
+    block("CanopyFin",Vector3.new(23,1.1,12),at(roofX,roofY,z)*CFrame.Angles(0,0,side*0.12),steel,Enum.Material.Metal)
+   end
+  elseif index%3==1 then
+   block("Canopy",Vector3.new(24,1.4,119),at(roofX,roofY,12)*CFrame.Angles(0,0,side*0.08),navy,Enum.Material.Metal)
+  else
+   for z=-40,64,13 do
+    block("RoofArch",Vector3.new(22,1.1,3),at(roofX,roofY,z)*CFrame.Angles(0,0,side*0.23),color,Enum.Material.Metal)
+   end
+  end
+  block("RoofLight",Vector3.new(0.45,0.45,116),at(roofX-side*10,roofY-0.8,12),color,Enum.Material.Neon)
+  for z=-40,64,26 do
+   block("Column",Vector3.new(1.1,roofY,1.1),at(roofX+side*8,roofY/2,z),white,Enum.Material.Metal)
+  end
+ end
+ for tier=1,3+(index%3) do
+  block("HomeStand",Vector3.new(76,2,10),at(0,2+tier*2.7,67+tier*2.6),tier%2==0 and color or steel,Enum.Material.Concrete,true)
+ end
+ -- Open launch portal at the far end of the pitch.
+ for _,dx in ipairs({-33,33}) do
+  block("PortalPillar",Vector3.new(2.5,29,3),at(dx,15,-46),steel,Enum.Material.Metal,true)
+  block("PortalLight",Vector3.new(0.5,26,3.1),at(dx,15,-46),color,Enum.Material.Neon)
+ end
+ block("PortalBeam",Vector3.new(69,2,3),at(0,30,-46),navy,Enum.Material.Metal)
+ sign(folder,at(0,19,65),s.Name,string.upper(s.Club).."  /  KICK ACADEMY",color)
+ for _,dx in ipairs({-37,37}) do
+  for _,z in ipairs({-42,61}) do
+   local height=29+index%4*3
+   block("FloodlightMast",Vector3.new(1.1,height,1.1),at(dx,height/2,z),steel,Enum.Material.Metal)
+   local head=block("Floodlight",Vector3.new(8,1.4,3),at(dx,height,z),white,Enum.Material.Neon)
+   local light=Instance.new("PointLight"); light.Color=white; light.Brightness=1.5; light.Range=35; light.Parent=head
+  end
+ end
+ -- Training stations with distinct targets and equipment.
+ for slot,stat in ipairs(C.Training.Stats) do
+  local dx=-24+(slot-1)*16
+  block("TrainingDeck",Vector3.new(11,0.35,10),at(dx,1.2,40),steel,Enum.Material.Metal)
+  block("DeckStripe",Vector3.new(10,0.08,0.5),at(dx,1.42,35.5),color,Enum.Material.Neon)
+  block("TargetPost",Vector3.new(0.6,5,0.6),at(dx,4,43),white,Enum.Material.Metal)
+  local target=block("Target",Vector3.new(1,5,5),at(dx,6,43)*CFrame.Angles(0,math.pi/2,0),color,Enum.Material.SmoothPlastic)
+  target.Shape=Enum.PartType.Cylinder; target.CanQuery=true
+  local prompt=Instance.new("ProximityPrompt")
+  prompt.ActionText="Treinar"; prompt.ObjectText=({"Força","Potência","Precisão","Controle"})[slot]
+  prompt.KeyboardKeyCode=Enum.KeyCode.R; prompt.MaxActivationDistance=10
+  prompt:SetAttribute("TrainingStat",stat); prompt.Parent=target
+ end
+ -- Each venue has its own roof supports and entrance silhouette.
+ local function beam(name,a,b,width,col)
+  local delta=b-a
+  if delta.Magnitude>0 then
+   block(name,Vector3.new(width,width,delta.Magnitude),CFrame.lookAt((a+b)/2,b),col,Enum.Material.Metal)
+  end
+ end
+ local function point(dx,y,z) return Vector3.new(x+dx,y,z) end
+ if index>1 then
+  for _,side in ipairs({-1,1}) do
+   local dx=side*62
+   if index==2 or index==7 then
+    for z=-35,55,30 do
+     beam("SailMast",point(dx,15,z),point(dx+side*8,37,z+9),1.1,white)
+     beam("SailRib",point(dx+side*8,37,z+9),point(dx-side*13,24,z-8),0.65,color)
+    end
+   elseif index==3 or index==8 then
+    for z=-38,58,16 do
+     block("TerraceFin",Vector3.new(1.2,8,1.2),at(dx,25,z),color,Enum.Material.Metal)
+    end
+   elseif index==4 or index==10 then
+    for z=-36,60,24 do
+     beam("BowlArch",point(dx-side*12,23,z),point(dx,35,z),1.1,color)
+     beam("BowlArch",point(dx,35,z),point(dx+side*9,23,z),1.1,white)
+    end
+   elseif index==5 or index==9 then
+    for _,z in ipairs({-40,62}) do
+     block("GateTower",Vector3.new(8,34,8),at(dx,17,z),steel,Enum.Material.Concrete)
+     block("TowerCap",Vector3.new(10,1.2,10),at(dx,34,z),color,Enum.Material.Neon)
+     block("TowerSpire",Vector3.new(1,7,1),at(dx,38,z),white,Enum.Material.Metal)
+    end
+   elseif index==6 or index==11 then
+    for z=-36,60,12 do
+     block("MosaicRib",Vector3.new(2,3,7),at(dx,28,z),
+      z%24==0 and white or color,Enum.Material.Neon)
+    end
+   else
+    for z=-36,60,24 do
+     beam("DiagonalTruss",point(dx,20,z-8),point(dx,31,z+8),1.2,color)
+    end
+   end
+  end
+ end
+ for _,side in ipairs({-1,1}) do
+  for z=-34,54,22 do
+   local ad=block("PitchAdvertising",Vector3.new(0.5,2.2,16),at(side*36,2.2,z),navy,Enum.Material.Metal)
+   local surface=Instance.new("SurfaceGui")
+   surface.Face=side==1 and Enum.NormalId.Left or Enum.NormalId.Right
+   surface.CanvasSize=Vector2.new(800,110); surface.Parent=ad
+   local text=Instance.new("TextLabel"); text.Size=UDim2.fromScale(1,1); text.BackgroundTransparency=1
+   text.Font=Enum.Font.GothamBlack; text.TextScaled=true; text.TextColor3=color
+   local brands={"VÉRTICE SPORT","PULSO LAB","NEXO ARENA","ALTA LINHA"}
+   text.Text=brands[(index+math.floor(z+34)/22-1)%#brands+1]; text.Parent=surface
+   block("AdvertisingLight",Vector3.new(0.55,0.25,14),at(side*36,3.4,z),color,Enum.Material.Neon)
+  end
+ end
+ for _,dx in ipairs({-31,31}) do
+  block("FlagPole",Vector3.new(0.35,10,0.35),at(dx,6,60),white,Enum.Material.Metal)
+  local flag=block("Flag",Vector3.new(5,3,0.15),at(dx+2.5,9,60),color)
+  CollectionService:AddTag(flag,"VenueFlag")
+ end
+ -- The runway is continuous and flat. Markers indicate real horizontal distance.
+ local length=C.World.RunwayLength
+ local cursor=-47
+ while cursor> -47-length do
+  local seg=math.min(2000,cursor-(-47-length))
+  local z=cursor-seg/2
+  block("Runway",Vector3.new(66,2,seg),at(0,0,z),grass,Enum.Material.Grass,true)
+  for _,dx in ipairs({-32,32}) do
+   block("RunwayEdge",Vector3.new(0.45,0.07,seg),at(dx,1.05,z),color,Enum.Material.Neon)
+  end
+  cursor-=seg
+ end
+ local marks={100,250,500}
+ for meters=1000,math.floor(length*C.MetersPerStud),1000 do table.insert(marks,meters) end
+ for _,meters in ipairs(marks) do
+  local z=12-meters/C.MetersPerStud
+  block("DistanceMark",Vector3.new(64,0.05,0.55),at(0,1.06,z),white)
  end
 end
-for _,x in ipairs({-105,105}) do
- for _,z in ipairs({-62,62}) do
-  part("FloodlightMast",Vector3.new(1.5,39,1.5),CFrame.new(x,19.5,z),pale,Enum.Material.Metal)
-  local head=part("FloodlightHead",Vector3.new(12,1.2,4),CFrame.new(x,39,z),white,Enum.Material.Metal)
-  local light=Instance.new("SurfaceLight"); light.Face=Enum.NormalId.Bottom; light.Brightness=4; light.Range=65; light.Angle=115; light.Parent=head
- end
-end
-part("ScoreboardFrame",Vector3.new(38,16,2),CFrame.new(0,27,-67),navy,Enum.Material.Metal)
-local board=part("ScoreboardScreen",Vector3.new(34,12,0.5),CFrame.new(0,27,-65.7),Color3.fromRGB(8,18,29))
-local surface=Instance.new("SurfaceGui"); surface.Face=Enum.NormalId.Front; surface.CanvasSize=Vector2.new(900,300); surface.Parent=board
-local txt=Instance.new("TextLabel"); txt.Size=UDim2.fromScale(1,1); txt.BackgroundTransparency=1
-txt.Text="KICK ARENA  •  TRAIN. SHOOT. DOMINATE."; txt.TextColor3=lime
-txt.Font=Enum.Font.GothamBlack; txt.TextScaled=true; txt.Parent=surface
-
+local spawn=Instance.new("SpawnLocation"); spawn.Name="AcademySpawn"; spawn.Size=Vector3.new(8,1,8)
+spawn.Position=Vector3.new(0,2,28); spawn.Transparency=0.4; spawn.Color=lime
+spawn.Anchored=true; spawn.Neutral=true; spawn.Parent=world
 for _,obj in ipairs(Workspace:GetDescendants()) do
- if obj:IsA("SpawnLocation") and obj.Name~="KickArenaSpawn" then obj.Enabled=false end
+ if obj:IsA("SpawnLocation") and obj~=spawn then obj.Enabled=false end
 end
-local spawn=Instance.new("SpawnLocation"); spawn.Name="KickArenaSpawn"; spawn.Size=Vector3.new(9,1,9)
-spawn.Position=Vector3.new(0,2,34); spawn.Anchored=true; spawn.Neutral=true
-spawn.Transparency=0.15; spawn.Color=lime; spawn.Material=Enum.Material.Neon; spawn.Parent=arena
-for _,x in ipairs({-116,116}) do part("OuterWalkway",Vector3.new(10,1,150),CFrame.new(x,1,0),deep,Enum.Material.Concrete) end
-for _,z in ipairs({-82,82}) do part("OuterWalkway",Vector3.new(240,1,10),CFrame.new(0,1,z),deep,Enum.Material.Concrete) end
-print("[FootballKickSimulator] Kick Arena built successfully")
+print("[FootballWorld] Venues ready")
+
