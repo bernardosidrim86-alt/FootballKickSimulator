@@ -6,136 +6,94 @@ local config
 local store
 local lastTrain = {}
 local saving = {}
+local ready = {}
 
-local DEFAULT_DATA = {
-	Strength = 0,
-	TotalKicks = 0,
-	BestDistance = 0,
-	Coins = 0,
-}
+local DEFAULT_DATA = { Strength = 0, TotalKicks = 0, BestDistance = 0, Coins = 0 }
 
-local function sanitizeNumber(value, fallback, minimum, maximum)
-	if typeof(value) ~= "number" or value ~= value then
-		return fallback
-	end
-	return math.clamp(math.floor(value), minimum, maximum)
+local function clean(value, fallback, maximum)
+	if typeof(value) ~= "number" or value ~= value then return fallback end
+	return math.clamp(math.floor(value), 0, maximum)
 end
 
 local function applyData(player, data)
-	player:SetAttribute("Strength", sanitizeNumber(data.Strength, DEFAULT_DATA.Strength, 0, config.Training.MaxStrength))
-	player:SetAttribute("TotalKicks", sanitizeNumber(data.TotalKicks, 0, 0, 1000000000))
-	player:SetAttribute("BestDistance", sanitizeNumber(data.BestDistance, 0, 0, 1000000000))
-	player:SetAttribute("Coins", sanitizeNumber(data.Coins, config.Progression.StartingCoins, 0, 1000000000))
+	player:SetAttribute("Strength", clean(data.Strength, 0, config.Training.MaxStrength))
+	player:SetAttribute("TotalKicks", clean(data.TotalKicks, 0, 1000000000))
+	player:SetAttribute("BestDistance", clean(data.BestDistance, 0, 1000000000))
+	player:SetAttribute("Coins", clean(data.Coins, config.Progression.StartingCoins, 1000000000))
 end
 
-local function readData(player)
-	local key = "player_" .. player.UserId
+local function loadPlayer(player)
+	applyData(player, DEFAULT_DATA)
 	local success, data = pcall(function()
-		return store:GetAsync(key)
+		return store:GetAsync("player_" .. player.UserId)
 	end)
-
-	if success and typeof(data) == "table" then
+	if player.Parent and success and typeof(data) == "table" then
 		applyData(player, data)
-	else
-		if not success then
-			warn("[FootballKickSimulator] Data load failed for " .. player.Name .. ": " .. tostring(data))
-		end
-		applyData(player, DEFAULT_DATA)
+	elseif not success then
+		warn("[FootballKickSimulator] DataStore indisponível; usando progresso de sessão: " .. tostring(data))
 	end
+	ready[player] = true
 end
 
 function PlayerDataService.Save(player)
-	if not player or not player.Parent or saving[player] then
-		return
-	end
+	if not player or not player.Parent or saving[player] or not ready[player] then return end
 	saving[player] = true
-
-	local data = {
+	local snapshot = {
 		Strength = player:GetAttribute("Strength") or 0,
 		TotalKicks = player:GetAttribute("TotalKicks") or 0,
 		BestDistance = player:GetAttribute("BestDistance") or 0,
 		Coins = player:GetAttribute("Coins") or 0,
 	}
-
 	local success, err = pcall(function()
-		store:UpdateAsync("player_" .. player.UserId, function()
-			return data
-		end)
+		store:UpdateAsync("player_" .. player.UserId, function() return snapshot end)
 	end)
-
-	if not success then
-		warn("[FootballKickSimulator] Data save failed for " .. player.Name .. ": " .. tostring(err))
-	end
+	if not success then warn("[FootballKickSimulator] Save falhou: " .. tostring(err)) end
 	saving[player] = nil
 end
 
 function PlayerDataService.Init(gameConfig)
 	config = gameConfig
 	store = DataStoreService:GetDataStore(config.Data.StoreName)
-
-	local function setupPlayer(player)
-		readData(player)
-	end
-
-	Players.PlayerAdded:Connect(setupPlayer)
+	local function onPlayer(player) task.spawn(loadPlayer, player) end
+	Players.PlayerAdded:Connect(onPlayer)
 	Players.PlayerRemoving:Connect(function(player)
 		PlayerDataService.Save(player)
-		lastTrain[player] = nil
-		saving[player] = nil
+		lastTrain[player], ready[player], saving[player] = nil, nil, nil
 	end)
-
-	for _, player in ipairs(Players:GetPlayers()) do
-		task.spawn(setupPlayer, player)
-	end
-
+	for _, player in ipairs(Players:GetPlayers()) do onPlayer(player) end
 	task.spawn(function()
 		while true do
 			task.wait(config.Data.AutosaveSeconds)
-			for _, player in ipairs(Players:GetPlayers()) do
-				task.spawn(PlayerDataService.Save, player)
-			end
+			for _, player in ipairs(Players:GetPlayers()) do task.spawn(PlayerDataService.Save, player) end
 		end
 	end)
-
 	game:BindToClose(function()
-		local pending = 0
-		for _, player in ipairs(Players:GetPlayers()) do
-			pending += 1
-			task.spawn(function()
-				PlayerDataService.Save(player)
-				pending -= 1
-			end)
-		end
-		local deadline = os.clock() + 8
-		while pending > 0 and os.clock() < deadline do
-			task.wait(0.1)
-		end
+		for _, player in ipairs(Players:GetPlayers()) do PlayerDataService.Save(player) end
+		task.wait(2)
 	end)
 end
 
 function PlayerDataService.Train(player)
+	if not ready[player] then return false, "CARREGANDO SEU PERFIL..." end
 	local now = os.clock()
-	if now - (lastTrain[player] or 0) < config.Training.TrainCooldown then
-		return false
+	local previous = lastTrain[player]
+	if previous and now - previous < config.Training.TrainCooldown then
+		return false, "ESPERE UM INSTANTE PARA TREINAR NOVAMENTE."
 	end
-	lastTrain[player] = now
-
 	local current = player:GetAttribute("Strength") or 0
 	local nextValue = math.clamp(current + config.Training.StrengthPerTrain, 0, config.Training.MaxStrength)
-	if nextValue <= current then
-		return false
-	end
-
+	if nextValue <= current then return false, "FORÇA MÁXIMA ATINGIDA!" end
+	lastTrain[player] = now
 	player:SetAttribute("Strength", nextValue)
 	player:SetAttribute("Coins", (player:GetAttribute("Coins") or 0) + config.Training.CoinsPerTrain)
-	return true
+	return true, "FORÇA +1  •  MOEDA +1"
 end
 
 function PlayerDataService.AddKickReward(player, distance)
-	local roundedDistance = math.max(0, math.floor(distance))
+	local rounded = math.max(0, math.floor(distance))
 	player:SetAttribute("TotalKicks", (player:GetAttribute("TotalKicks") or 0) + 1)
-	player:SetAttribute("BestDistance", math.max(player:GetAttribute("BestDistance") or 0, roundedDistance))
-	local reward = math.floor(roundedDistance / 10) * config.Progression.CoinsPerTenStuds
+	player:SetAttribute("BestDistance", math.max(player:GetAttribute("BestDistance") or 0, rounded))
+	local reward = math.floor(rounded / 10) * config.Progression.CoinsPerTenStuds
 	player:SetAttribute("Coins", (player:GetAttribute("Coins") or 0) + reward)
 	return reward
 end
