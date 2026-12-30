@@ -1,22 +1,38 @@
 local GameConfig = {}
 
+GameConfig.Data = {
+	StoreName = "FootballKickSimulator_PlayerData_v1",
+	AutosaveSeconds = 60,
+}
+
 GameConfig.Training = {
 	StrengthPerTrain = 1,
 	MaxStrength = 100,
-	TrainCooldown = 0.8,
+	TrainCooldown = 0.55,
+	CoinsPerTrain = 1,
 }
 
 GameConfig.Kick = {
-	Cooldown = 1.25,
-	MaxDistanceFromBall = 18,
-	BaseImpulse = 85,
-	StrengthImpulse = 1.65,
-	UpwardImpulse = 0.28,
+	Cooldown = 0.85,
+	MaxDistanceFromBall = 22,
+	BaseImpulse = 105,
+	StrengthImpulse = 2.15,
+	MinPower = 0.18,
+	MaxPower = 1,
+	UpwardImpulse = 0.13,
+	ResetAfterSeconds = 5,
+	ResetSpeedThreshold = 2.5,
+}
+
+GameConfig.Progression = {
+	StartingCoins = 0,
+	CoinsPerTenStuds = 2,
 }
 
 GameConfig.World = {
-	BallName = "MatchBall",
-	BallSpawn = CFrame.new(0, 3, -12),
+	BallNamePrefix = "MatchBall_",
+	BallSpawnOffset = Vector3.new(0, -1.55, -5),
+	BallSize = 2.2,
 }
 
 return GameConfig
