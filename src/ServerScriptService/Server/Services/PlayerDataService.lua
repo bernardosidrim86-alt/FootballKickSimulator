@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 local S = {}
 local config, store
 local profiles, canSave, saving = {}, {}, {}
@@ -70,8 +71,20 @@ function S.Save(player,waitForCurrent)
 end
 function S.Init(c)
  config=c
- store=DataStoreService:GetDataStore(c.Data.StoreName)
+ store=nil
+ if not RunService:IsStudio() or c.Data.StudioPersistence==true then
+  local ok,result=pcall(function() return DataStoreService:GetDataStore(c.Data.StoreName) end)
+  if ok then store=result else warn("[Data] Storage unavailable; session only",result) end
+ end
  local function load(player)
+  if not store then
+   if not player.Parent then return end
+   profiles[player]=fresh()
+   canSave[player]=false
+   player:SetAttribute("SessionOnly",true)
+   S.Publish(player)
+   return
+  end
   local ok,raw=pcall(function() return store:GetAsync("player_"..player.UserId) end)
   if not player.Parent then return end
   profiles[player]=migrate(ok and raw or nil)
