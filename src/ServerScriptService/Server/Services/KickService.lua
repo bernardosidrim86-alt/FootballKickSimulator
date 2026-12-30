@@ -3,27 +3,13 @@ local Workspace = game:GetService("Workspace")
 
 local KickService = {}
 local lastKick = {}
+local playerBalls = {}
 local config
 local feedbackRemote
+local dataService
 
-local function getOrCreateBall()
-	local ball = Workspace:FindFirstChild("MatchBall")
-	if ball and ball:IsA("BasePart") then
-		return ball
-	end
-
-	ball = Instance.new("Part")
-	ball.Name = "MatchBall"
-	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.new(2.2, 2.2, 2.2)
-	ball.Material = Enum.Material.SmoothPlastic
-	ball.Color = Color3.fromRGB(250, 250, 250)
-	ball.Anchored = false
-	ball.CanCollide = true
-	ball.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.45, 0.35, 1, 1)
-	ball.Parent = Workspace
-	ball:SetNetworkOwner(nil)
-	return ball
+local function getBallName(player)
+	return config.World.BallNamePrefix .. tostring(player.UserId)
 end
 
 local function placeBallInFrontOfPlayer(ball, root)
@@ -36,34 +22,59 @@ local function placeBallInFrontOfPlayer(ball, root)
 
 	ball.AssemblyLinearVelocity = Vector3.zero
 	ball.AssemblyAngularVelocity = Vector3.zero
-	ball.CFrame = CFrame.new(root.Position + forward * 5 + Vector3.new(0, 1.2, 0))
+	local offset = config.World.BallSpawnOffset
+	ball.CFrame = CFrame.new(root.Position + forward * math.abs(offset.Z) + Vector3.new(0, offset.Y, 0))
 end
 
-function KickService.Init(gameConfig, kickRemote, resultRemote)
+local function createBall(player)
+	local ball = Instance.new("Part")
+	ball.Name = getBallName(player)
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(config.World.BallSize, config.World.BallSize, config.World.BallSize)
+	ball.Material = Enum.Material.SmoothPlastic
+	ball.Color = Color3.fromRGB(250, 250, 246)
+	ball.TopSurface = Enum.SurfaceType.Smooth
+	ball.BottomSurface = Enum.SurfaceType.Smooth
+	ball.CustomPhysicalProperties = PhysicalProperties.new(0.72, 0.38, 0.42, 1, 1)
+	ball.Anchored = false
+	ball.CanCollide = true
+	ball.Parent = Workspace
+	ball:SetNetworkOwner(nil)
+	playerBalls[player] = ball
+	return ball
+end
+
+local function setupCharacter(player, character)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not root then
+		return
+	end
+	local ball = playerBalls[player]
+	if not ball or not ball.Parent then
+		ball = createBall(player)
+	end
+	placeBallInFrontOfPlayer(ball, root)
+end
+
+function KickService.Init(gameConfig, kickRemote, resultRemote, playerDataService)
 	config = gameConfig
 	feedbackRemote = resultRemote
-	local ball = getOrCreateBall()
+	dataService = playerDataService
 
-	-- Put the ball near each player when they spawn, so the first kick is reachable.
-	local function setupCharacter(character)
-		local root = character:WaitForChild("HumanoidRootPart", 10)
-		if root and ball.Parent then
-			placeBallInFrontOfPlayer(ball, root)
+	for _, player in ipairs(Players:GetPlayers()) do
+		player.CharacterAdded:Connect(function(character)
+			setupCharacter(player, character)
+		end)
+		if player.Character then
+			task.spawn(setupCharacter, player, player.Character)
 		end
 	end
 
 	Players.PlayerAdded:Connect(function(player)
-		player.CharacterAdded:Connect(setupCharacter)
-		if player.Character then
-			task.spawn(setupCharacter, player.Character)
-		end
+		player.CharacterAdded:Connect(function(character)
+			setupCharacter(player, character)
+		end)
 	end)
-	for _, player in ipairs(Players:GetPlayers()) do
-		player.CharacterAdded:Connect(setupCharacter)
-		if player.Character then
-			task.spawn(setupCharacter, player.Character)
-		end
-	end
 
 	kickRemote.OnServerEvent:Connect(function(player, aimDirection, timingPower)
 		if typeof(aimDirection) ~= "Vector3" or typeof(timingPower) ~= "number" then
@@ -72,8 +83,9 @@ function KickService.Init(gameConfig, kickRemote, resultRemote)
 
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not root or not ball.Parent then
-			feedbackRemote:FireClient(player, "A bola ainda está carregando.")
+		local ball = playerBalls[player]
+		if not root or not ball or not ball.Parent then
+			feedbackRemote:FireClient(player, "Sua bola está carregando. Tente novamente.")
 			return
 		end
 
@@ -81,26 +93,24 @@ function KickService.Init(gameConfig, kickRemote, resultRemote)
 		if now - (lastKick[player] or 0) < config.Kick.Cooldown then
 			return
 		end
-		lastKick[player] = now
 
-		-- Keep the prototype playable even if the ball rolled far away.
-		-- The ball is reset to the player's feet instead of making the player chase it across the empty Baseplate.
 		if (root.Position - ball.Position).Magnitude > config.Kick.MaxDistanceFromBall then
 			placeBallInFrontOfPlayer(ball, root)
 		end
 
-		local strength = math.clamp(player:GetAttribute("Strength") or 0, 0, 100)
-		local power = math.clamp(timingPower, 0.1, 1)
-
+		lastKick[player] = now
+		local power = math.clamp(timingPower, config.Kick.MinPower, config.Kick.MaxPower)
 		local direction = Vector3.new(aimDirection.X, 0, aimDirection.Z)
 		if direction.Magnitude < 0.01 then
 			direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 		end
 		direction = direction.Unit
 
+		local strength = math.clamp(player:GetAttribute("Strength") or 0, 0, config.Training.MaxStrength)
 		local impulse = config.Kick.BaseImpulse + strength * config.Kick.StrengthImpulse
-		local timingBonus = 0.65 + power * 0.7
-		local launch = direction * impulse * timingBonus + Vector3.new(0, impulse * 0.16, 0)
+		local lift = impulse * config.Kick.UpwardImpulse * (0.65 + power * 0.35)
+		local launch = direction * impulse * power + Vector3.new(0, lift, 0)
+		local startPosition = ball.Position
 
 		ball.Anchored = false
 		ball.AssemblyLinearVelocity = Vector3.zero
@@ -108,12 +118,22 @@ function KickService.Init(gameConfig, kickRemote, resultRemote)
 		ball:SetNetworkOwner(nil)
 		ball:ApplyImpulse(launch * ball.AssemblyMass)
 
-		player:SetAttribute("TotalKicks", (player:GetAttribute("TotalKicks") or 0) + 1)
 		feedbackRemote:FireClient(player, "CHUTE!")
+		task.delay(0.8, function()
+			if not ball.Parent then
+				return
+			end
+			local currentPosition = ball.Position
+			local distance = (Vector3.new(currentPosition.X, 0, currentPosition.Z) - Vector3.new(startPosition.X, 0, startPosition.Z)).Magnitude
+			local reward = dataService.AddKickReward(player, distance)
+			feedbackRemote:FireClient(player, string.format("%.0f STUDS  •  +%d MOEDAS", distance, reward))
+		end)
 
-		-- Reset the ball after it comes to rest, ready for the next attempt.
-		task.delay(4, function()
-			if ball.Parent and ball.AssemblyLinearVelocity.Magnitude < 3 then
+		task.delay(config.Kick.ResetAfterSeconds, function()
+			if not ball.Parent then
+				return
+			end
+			if ball.AssemblyLinearVelocity.Magnitude <= config.Kick.ResetSpeedThreshold then
 				local currentCharacter = player.Character
 				local currentRoot = currentCharacter and currentCharacter:FindFirstChild("HumanoidRootPart")
 				if currentRoot then
@@ -125,6 +145,11 @@ function KickService.Init(gameConfig, kickRemote, resultRemote)
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastKick[player] = nil
+		local ball = playerBalls[player]
+		if ball then
+			ball:Destroy()
+		end
+		playerBalls[player] = nil
 	end)
 end
 
