@@ -78,7 +78,7 @@ end
 local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,52))
 local hudAccent=frame(hud,UDim2.fromOffset(272,3),UDim2.fromOffset(14,3),colors.cyan)
 gradient(hudAccent,colors.cyan,colors.violet)
-label(hud,"KICK ACADEMY  /  FIELD OPS",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
+label(hud,"RUN-UP  /  EDIÇÃO 3",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
 local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
 local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
 local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffset(275,20))
@@ -123,6 +123,17 @@ local function notify(msg)
  toastId+=1; local id=toastId
  toastText.Text=tostring(msg); toast.Visible=true
  task.delay(3,function() if id==toastId then toast.Visible=false end end)
+end
+local sequence=frame(root,UDim2.fromOffset(300,48),UDim2.new(0.5,-150,0,18),colors.ink)
+gradient(sequence,Color3.fromRGB(22,72,130),Color3.fromRGB(94,35,151),10)
+local sequenceText=label(sequence,"",15,colors.white,UDim2.fromOffset(8,0),UDim2.new(1,-16,1,0),Enum.Font.GothamBlack)
+sequenceText.TextXAlignment=Enum.TextXAlignment.Center
+sequence.Visible=false
+local sequenceId=0
+local function showSequence(text,seconds)
+ sequenceId+=1; local id=sequenceId
+ sequenceText.Text=text; sequence.Visible=true
+ task.delay(seconds,function() if sequenceId==id then sequence.Visible=false end end)
 end
 local selected="Strength"
 local training, charge, chargeHeld, trainPending=false,nil,false,false
@@ -381,6 +392,7 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
     Cinematic.RunUp(who.Character,c,d)
     if who==player then
      flightActive=true; chargeHeld=false; charge=nil; meter.Visible=training~=false
+     showSequence("CORRIDA  •  CHUTE",d)
      Cinematic.RunCamera(who.Character,b,c,d)
     end
    end
@@ -399,7 +411,9 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
    if #c>0 then sound("Unlock") end
   end
  elseif kind=="Reward" then rewardCard(a,b,false,c,d)
- elseif kind=="Venue" then refresh(); notify("Chegada a "..C.Stadiums[a].Name) end
+ elseif kind=="Venue" then
+  refresh(); showSequence(C.Stadiums[a].Name.."  /  "..C.Stadiums[a].Club,2.5)
+ end
 end)
 local flags={}
 local function addFlag(f) if f:IsA("BasePart") then flags[f]=f.CFrame end end
