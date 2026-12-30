@@ -1,53 +1,52 @@
 # Football Kick Simulator
 
-Projeto Roblox de futebol simulator, desenvolvido com **Luau + Rojo**.
+Roblox football simulator built with Luau and Rojo.
 
-## Direção do jogo
+## Creative direction
 
-- Visual bright e premium: interface clara, cores verde/azul/laranja e hierarquia visual forte.
-- Loop principal: treinar força, acertar o timing do chute, acompanhar a bola e desbloquear progressão.
-- Coleção: cartas de jogadores + personagens 3D equipáveis.
-- Estádios planejados: arenas inspiradas em grandes palcos do futebol, com identidade arquitetônica própria.
+- Premium sports presentation: deep navy, electric blue, clean white, and lime accents.
+- Core loop: train power, charge and time a kick, earn coins based on distance, improve your record, and unlock new venues and player cosmetics.
+- Multiplayer-safe design: each player has an individual training ball and server-validated kick requests.
+- Stadiums are intended to use carefully selected 3D assets or custom meshes, not a giant pile of primitive Parts.
 
-> Os estádios finais serão construídos com modelos 3D próprios ou assets com licença adequada. O projeto não tenta substituir arte 3D por uma arena de blocos gerada por script.
+## Current systems
 
-## Estrutura
+- Training input: **E**.
+- Charged kick: **hold F, release to shoot**.
+- Jump: **Space** (default Roblox character control).
+- Responsive HUD with strength, coins, best distance, kick charge meter, and action buttons.
+- Player attributes for Strength, Coins, TotalKicks, and BestDistance.
+- DataStore loading, autosaving, and shutdown saving (requires Studio API access to be enabled in a separate test experience).
+- Per-player ball spawning and server-side kick validation.
+
+## Project structure
 
 ```
 default.project.json
 src/
-  ReplicatedStorage/Shared/
-    Config/GameConfig.lua
+  ReplicatedStorage/Shared/Config/GameConfig.lua
   ServerScriptService/Server/
     Bootstrap.server.lua
-    Services/PlayerDataService.lua
-    Services/KickService.lua
+    Services/
+      PlayerDataService.lua
+      KickService.lua
   StarterPlayer/StarterPlayerScripts/Client/
     GameController.client.lua
 ```
 
-## Abrir no Roblox Studio
+## Local development
 
-1. Instale o **Rojo** (CLI) e o plugin Rojo para Roblox Studio.
-2. Clone este repositório no computador.
-3. Na pasta do projeto, execute `rojo serve`.
-4. No Roblox Studio, abra uma experiência Baseplate e conecte o plugin Rojo ao servidor local.
-5. Faça o sync do projeto para o Studio.
+1. Clone this repository.
+2. Open PowerShell in the repository folder.
+3. Run `rojo serve`.
+4. Open the project in Roblox Studio and connect the Rojo plugin to `localhost:34872`.
+5. Pull the latest changes in GitHub Desktop before testing code updates.
 
-O GitHub pelo navegador não sincroniza o Roblox Studio sozinho: para sync automático é necessário Rojo instalado localmente.
+## Important production notes
 
-## Controles iniciais
-
-- **E**: treinar força.
-- **Espaço**: chutar quando a barra de timing estiver no ponto ideal.
-- A interface também terá botões para toque/celular.
-
-## Estado atual
-
-Esta é a fundação técnica inicial. O ciclo de treino/chute será validado no Studio antes de avançar para inventário, DataStore, estádios e monetização. Não considerar a experiência pronta até testar multiplayer, física e salvamento dentro do Roblox.
-
-## Segurança e publicação
-
-- O servidor valida cooldown, distância e força.
-- Não inserir tokens, chaves privadas ou credenciais no repositório.
-- Nomes, escudos e likeness de clubes/jogadores reais podem exigir licenciamento para publicação comercial.
+- Do not treat the current Baseplate as the final map. The stadium art pass is a separate milestone and will use reviewed mesh/model assets or custom Blender assets.
+- Review Creator Store assets before inserting them. Check creator, rating, triangle/mesh counts, permissions, and especially any included scripts. Disable or remove scripts that are not explicitly needed and understood.
+- Club names, official crests, sponsors, kits, and player likenesses may require permission or licensing for commercial publication.
+- DataStore access is disabled in Studio by default. Enable **Game Settings → Security → Enable Studio Access to API Services** only in a separate test experience, not against production player data.
+- Test with multiple clients, network simulation, and a published test experience before release.
+- Do not add API keys, tokens, or credentials to this repository.
