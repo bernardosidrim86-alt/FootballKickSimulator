@@ -28,10 +28,13 @@ local PlayerDataService = require(script.Parent.Services.PlayerDataService)
 local KickService = require(script.Parent.Services.KickService)
 
 PlayerDataService.Init(config)
-KickService.Init(config, kickRemote, feedbackRemote)
+KickService.Init(config, kickRemote, feedbackRemote, PlayerDataService)
 
 trainRemote.OnServerEvent:Connect(function(player)
-	PlayerDataService.Train(player)
+	local trained = PlayerDataService.Train(player)
+	if trained then
+		feedbackRemote:FireClient(player, "FORÇA +1  •  MOEDA +1")
+	end
 end)
 
-print("[FootballKickSimulator] Server initialized")
+print("[FootballKickSimulator] Core systems initialized")
