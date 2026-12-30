@@ -6,9 +6,9 @@ local WS=game:GetService("Workspace")
 local Players=game:GetService("Players")
 local M={}
 local poses={
- Windup={RightHip=-48,LeftHip=12,RightShoulder=36,LeftShoulder=-32,Waist=12,Root=8},
- Contact={RightHip=76,LeftHip=-12,RightShoulder=-45,LeftShoulder=38,Waist=-16,Root=-12},
- Follow={RightHip=45,LeftHip=8,RightShoulder=-25,LeftShoulder=24,Waist=-8,Root=-5},
+ Windup={RightHip=-57,LeftHip=15,RightShoulder=43,LeftShoulder=-38,Waist=18,Root=10},
+ Contact={RightHip=83,LeftHip=-16,RightShoulder=-52,LeftShoulder=44,Waist=-20,Root=-14},
+ Follow={RightHip=53,LeftHip=9,RightShoulder=-32,LeftShoulder=30,Waist=-10,Root=-6},
  Rest={RightHip=0,LeftHip=0,RightShoulder=0,LeftShoulder=0,Waist=0,Root=0},
 }
 local names={
@@ -16,7 +16,7 @@ local names={
  RightShoulder={"RightShoulder","Right Shoulder"},LeftShoulder={"LeftShoulder","Left Shoulder"},
  Waist={"Waist"},Root={"RootJoint","Root"},
 }
-local rigs={}
+local rigs=setmetatable({},{__mode="k"})
 local function rig(char)
  if not char then return end
  if rigs[char] then return rigs[char] end
@@ -39,19 +39,25 @@ local function apply(r,a,b,t)
  for key,j in pairs(r.joints) do
   if j.joint.Parent then
    local x=(poses[a][key] or 0)*(1-smooth)+(poses[b][key] or 0)*smooth
+   j.angle=x
    j.joint.C0=j.base*CFrame.Angles(math.rad(x),0,0)
   end
  end
 end
 local function restore(r)
  if not r then return end
- for _,j in pairs(r.joints) do if j.joint.Parent then j.joint.C0=j.base end end
+ for _,j in pairs(r.joints) do
+  j.angle=0
+  if j.joint.Parent then j.joint.C0=j.base end
+ end
 end
 local function animate(char,charging)
  local r=rig(char)
  if not r then return end
  r.mode=charging and "charge" or "strike"
  r.start=os.clock()
+ r.initial={}
+ for key,j in pairs(r.joints) do r.initial[key]=j.angle or 0 end
 end
 function M.Charge(char) animate(char,true) end
 function M.Strike(char) animate(char,false) end
@@ -66,9 +72,17 @@ Run.PreSimulation:Connect(function()
    local t=os.clock()-r.start
    if r.mode=="charge" then
     apply(r,"Rest","Windup",math.min(t/0.38,1))
-   elseif t<0.10 then apply(r,"Windup","Contact",t/0.10)
-   elseif t<0.28 then apply(r,"Contact","Follow",(t-0.10)/0.18)
-   elseif t<0.65 then apply(r,"Follow","Rest",(t-0.28)/0.37)
+   elseif t<0.07 then
+    local u=t/0.07; u=u*u*(3-2*u)
+    for key,j in pairs(r.joints) do
+     if j.joint.Parent then
+      local x=(r.initial[key] or 0)*(1-u)+(poses.Windup[key] or 0)*u
+      j.angle=x; j.joint.C0=j.base*CFrame.Angles(math.rad(x),0,0)
+     end
+    end
+   elseif t<0.18 then apply(r,"Windup","Contact",(t-0.07)/0.11)
+   elseif t<0.36 then apply(r,"Contact","Follow",(t-0.18)/0.18)
+   elseif t<0.78 then apply(r,"Follow","Rest",(t-0.36)/0.42)
    else r.mode=nil; restore(r) end
   end
  end

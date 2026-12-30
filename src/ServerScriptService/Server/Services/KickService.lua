@@ -126,14 +126,20 @@ function S.Release(player,aim)
  local pos=station(player)
  local trail=ball:FindFirstChildOfClass("Trail")
  if trail then
-  trail.Enabled=true
+  trail.Enabled=false
   local r=config.Rarities[tonumber(equippedRarity) or 1]
   trail.Color=ColorSequence.new(r.Color,Color3.fromRGB(45,140,255))
  end
  local velocity=direction*speed+Vector3.new(0,speed*0.28,0)
- flights[player]={Ball=ball, Pos=pos, Start=pos, Velocity=velocity, Elapsed=0, Roll=0, X=origin(player)}
- feedback:FireClient(player,"Flight",ball.Name,perfect,pos)
+ local flight={Ball=ball, Pos=pos, Start=pos, Velocity=velocity, Elapsed=0, Roll=0, X=origin(player), Armed=false}
+ flights[player]=flight
  feedback:FireAllClients("KickVisual",player.UserId,pos)
+ task.delay(0.18,function()
+  if flights[player]~=flight or not player.Parent or not ball.Parent then return end
+  if trail then trail.Enabled=true end
+  flight.Armed=true
+  feedback:FireClient(player,"Flight",ball.Name,perfect,pos)
+ end)
 end
 function S.Init(c,d,f)
  config,data,feedback=c,d,f
@@ -159,6 +165,7 @@ function S.Init(c,d,f)
  for _,p in ipairs(Players:GetPlayers()) do bind(p) end
  RunService.Heartbeat:Connect(function(dt)
   for player,flight in pairs(flights) do
+   if not flight.Armed then continue end
    local remaining=math.min(dt,0.2)
    local done=false
    while remaining>0 and not done do

@@ -15,7 +15,9 @@ local action=rem:WaitForChild("Action")
 local feedback=rem:WaitForChild("Feedback")
 local colors={ink=Color3.fromRGB(11,23,39),panel=Color3.fromRGB(20,38,59),
  raised=Color3.fromRGB(31,57,80),white=Color3.fromRGB(244,249,255),
- muted=Color3.fromRGB(165,187,204),blue=Color3.fromRGB(39,130,255),lime=Color3.fromRGB(187,255,74)}
+ muted=Color3.fromRGB(165,187,204),blue=Color3.fromRGB(39,130,255),lime=Color3.fromRGB(187,255,74),
+ violet=Color3.fromRGB(155,83,255),pink=Color3.fromRGB(255,83,156),gold=Color3.fromRGB(255,199,76),
+ cyan=Color3.fromRGB(42,226,226)}
 local pg=player:WaitForChild("PlayerGui")
 local prior=pg:FindFirstChild("FootballHUD"); if prior then prior:Destroy() end
 local gui=Instance.new("ScreenGui"); gui.Name="FootballHUD"; gui.ResetOnSpawn=false
@@ -59,7 +61,23 @@ end
 local function tween(o,t,props)
  Tween:Create(o,TweenInfo.new(t,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props):Play()
 end
-local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,16))
+local function gradient(o,a,b,rotation)
+ if o:IsA("TextButton") then
+  local caption=Instance.new("TextLabel")
+  caption.BackgroundTransparency=1; caption.Size=UDim2.fromScale(1,1)
+  caption.Font=o.Font; caption.TextSize=o.TextSize; caption.TextColor3=colors.white
+  caption.Text=o.Text; caption.Parent=o
+  o:GetPropertyChangedSignal("Text"):Connect(function() caption.Text=o.Text end)
+  o.TextTransparency=1
+ end
+ o.BackgroundColor3=Color3.new(1,1,1)
+ local g=Instance.new("UIGradient")
+ g.Color=ColorSequence.new(a,b); g.Rotation=rotation or 0; g.Parent=o
+ return g
+end
+local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,52))
+local hudAccent=frame(hud,UDim2.fromOffset(272,3),UDim2.fromOffset(14,3),colors.cyan)
+gradient(hudAccent,colors.cyan,colors.violet)
 label(hud,"KICK ACADEMY  /  FIELD OPS",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
 local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
 local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
@@ -67,8 +85,10 @@ local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffs
 local equippedLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,96),UDim2.fromOffset(275,15))
 local bar=frame(hud,UDim2.fromOffset(272,8),UDim2.fromOffset(14,113),colors.raised)
 local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),colors.lime)
+gradient(fill,colors.cyan,colors.lime)
 local nextLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,121),UDim2.fromOffset(270,16))
 local wallet=frame(root,UDim2.fromOffset(192,48),UDim2.new(1,-208,0,16))
+gradient(wallet,Color3.fromRGB(65,47,26),Color3.fromRGB(24,43,67),15)
 local coins=label(wallet,"",18,colors.lime,UDim2.fromOffset(12,8),UDim2.fromOffset(170,32),Enum.Font.GothamBlack)
 local menu=frame(root,UDim2.fromOffset(152,278),UDim2.new(1,-168,0,76))
 label(menu,"CENTRAL",11,colors.muted,UDim2.fromOffset(12,7),UDim2.fromOffset(128,19),Enum.Font.GothamBold)
@@ -204,10 +224,10 @@ local function collectionPage()
   end
  end
 end
-button(menu,"Treinos",UDim2.fromOffset(9,30),UDim2.fromOffset(134,52),colors.raised,trainingPage)
-button(menu,"Coleção",UDim2.fromOffset(9,88),UDim2.fromOffset(134,52),colors.raised,collectionPage)
-button(menu,"Melhorias",UDim2.fromOffset(9,146),UDim2.fromOffset(134,52),colors.raised,upgradesPage)
-button(menu,"Estádios",UDim2.fromOffset(9,204),UDim2.fromOffset(134,52),colors.raised,stadiumPage)
+gradient(button(menu,"Treinos",UDim2.fromOffset(9,30),UDim2.fromOffset(134,52),colors.blue,trainingPage),colors.blue,colors.cyan,25)
+gradient(button(menu,"Coleção",UDim2.fromOffset(9,88),UDim2.fromOffset(134,52),colors.violet,collectionPage),colors.violet,colors.pink,25)
+gradient(button(menu,"Melhorias",UDim2.fromOffset(9,146),UDim2.fromOffset(134,52),colors.blue,upgradesPage),Color3.fromRGB(17,121,117),Color3.fromRGB(23,147,89),25)
+gradient(button(menu,"Estádios",UDim2.fromOffset(9,204),UDim2.fromOffset(134,52),colors.blue,stadiumPage),Color3.fromRGB(179,91,28),Color3.fromRGB(163,55,72),25)
 local function redraw()
  if activePage=="Melhorias" then upgradesPage()
  elseif activePage=="Coleção" then collectionPage()
@@ -217,6 +237,7 @@ end
 local controls=frame(root,UDim2.fromOffset(354,78),UDim2.new(0.5,-177,1,-96))
 local train=button(controls,"Treinar [E]",UDim2.fromOffset(8,8),UDim2.fromOffset(128,62),colors.raised)
 local kick=button(controls,"Segure para chutar [F]",UDim2.fromOffset(143,8),UDim2.fromOffset(203,62),colors.blue)
+gradient(kick,colors.blue,colors.violet,15)
 local meter=frame(root,UDim2.fromOffset(320,58),UDim2.new(0.5,-160,1,-165),colors.ink)
 local meterText=label(meter,"",11,colors.muted,UDim2.fromOffset(12,3),UDim2.fromOffset(295,20),Enum.Font.GothamBold)
 local track=frame(meter,UDim2.fromOffset(296,11),UDim2.fromOffset(12,32),colors.raised)

@@ -21,7 +21,8 @@ local function part(parent,name,size,cf,color,material,solid)
 end
 local function sign(parent,cf,title,subtitle,color)
  local p=part(parent,"Display",Vector3.new(26,8,0.6),cf,navy,Enum.Material.Metal)
- local gui=Instance.new("SurfaceGui"); gui.Face=Enum.NormalId.Back; gui.CanvasSize=Vector2.new(800,240); gui.Parent=p
+ local gui=Instance.new("SurfaceGui"); gui.Face=Enum.NormalId.Back; gui.CanvasSize=Vector2.new(800,240)
+ gui.LightInfluence=0; gui.AlwaysOnTop=true; gui.Parent=p
  local a=Instance.new("TextLabel"); a.Size=UDim2.fromScale(1,0.62); a.BackgroundTransparency=1
  a.Text=title; a.TextColor3=color; a.Font=Enum.Font.GothamBlack; a.TextScaled=true; a.Parent=gui
  local b=Instance.new("TextLabel"); b.Position=UDim2.fromScale(0,0.62); b.Size=UDim2.fromScale(1,0.32)
@@ -98,6 +99,41 @@ for index,s in ipairs(C.Stadiums) do
   block("PortalLight",Vector3.new(0.5,26,3.1),at(dx,15,-46),color,Enum.Material.Neon)
  end
  block("PortalBeam",Vector3.new(69,2,3),at(0,30,-46),navy,Enum.Material.Metal)
+ -- Curved end stands frame the pitch while leaving the launch corridor open.
+ local style=s.Style or index
+ local accent=Color3.fromRGB(245,194,83)
+ local secondary=style%3==0 and Color3.fromRGB(245,231,215) or white
+ local rng=Random.new(800+index)
+ for section=-5,5 do
+  local angle=section*0.105
+  local sx=math.sin(angle)*112
+  local sz=55-math.cos(angle)*116
+  local turn=CFrame.Angles(0,-angle,0)
+  for tier=1,4 do
+   local cf=at(sx,2+tier*3.4,sz-tier*2.3)*turn
+   block("EndTerrace",Vector3.new(13,2.4,8),cf,tier%2==0 and steel or navy,Enum.Material.Concrete)
+   block("EndSeats",Vector3.new(12,0.55,5),cf*CFrame.new(0,1.5,0),tier%3==0 and secondary or color)
+   for seat=1,3 do
+    local c=rng:NextInteger(1,4)
+    local col=c==1 and secondary or (c==2 and accent or color)
+    block("CrowdSeat",Vector3.new(0.8,1.1,0.8),cf*CFrame.new(-4+seat*2.3,2.2,0),col)
+   end
+  end
+  local top=22+(style%4)*1.8+math.cos(section*0.7)*1.8
+  local roof=at(sx,top,sz-8)*turn*CFrame.Angles(-0.12,0,0)
+  block("EndCanopy",Vector3.new(13.8,0.85,16),roof,style%2==0 and steel or navy,Enum.Material.Metal)
+  block("CanopyTrim",Vector3.new(13.5,0.32,0.45),roof*CFrame.new(0,-0.4,7.8),color,Enum.Material.Neon)
+ end
+ -- The display sits above the goal and faces the player.
+ block("ScoreboardFrame",Vector3.new(32,9.5,1.3),at(0,36,-50),color,Enum.Material.Metal)
+ sign(folder,at(0,36,-49.2),s.Name,string.upper(s.Club).."  /  ARENA",color)
+ for side=-1,1,2 do
+  for n=1,5 do
+   local cf=at(side*(17+n*2.8),35,-49)
+   block("ScoreboardPixels",Vector3.new(1.5,1.5,0.4),cf,n%2==0 and secondary or color,Enum.Material.Neon)
+  end
+ end
+
  -- Goal frame and side netting leave the launch corridor open.
  for _,dx in ipairs({-12,12}) do
   block("GoalPost",Vector3.new(0.55,12,0.55),at(dx,7,-44),white,Enum.Material.Metal)
