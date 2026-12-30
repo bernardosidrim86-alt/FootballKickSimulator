@@ -34,6 +34,7 @@ C.Upgrades = {
  {Id="Power", Name="Potência", Description="+ velocidade de saída", Base=45},
  {Id="Precision", Name="Precisão", Description="+ tolerância no timing", Base=40},
  {Id="Control", Name="Controle", Description="+ estabilidade lateral", Base=40},
+ {Id="Speed", Name="Velocidade", Description="+ velocidade da bola", Base=65},
  {Id="Coins", Name="Moedas", Description="+ 10% nas recompensas", Base=80},
  {Id="Training", Name="Treino", Description="+ 1 ponto por sessão", Base=90},
 }
@@ -47,4 +48,3 @@ function C.Card(stadium, rarity)
   Precision=overall+2, Control=overall+1, Multiplier=1+r.Bonus}
 end
 return C
-

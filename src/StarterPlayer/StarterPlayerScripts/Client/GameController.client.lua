@@ -383,7 +383,13 @@ Run.RenderStepped:Connect(function(dt)
  end
  if value then
   meterFill.Size=UDim2.fromScale(value,1)
-  meterFill.BackgroundColor3=math.abs(value-0.84)<0.1 and colors.lime or colors.blue
+  local tolerance=0.1
+  if charge and chargeHeld and profile then
+   local si,ri=profile.Equipped:match("^(%d+):(%d+)$")
+   local card=C.Card(tonumber(si) or 1,tonumber(ri) or 1)
+   tolerance=math.min(0.22,0.08+0.002*profile.Upgrades.Precision+0.001*profile.Stats.Precision+card.Precision*0.0003)
+  end
+  meterFill.BackgroundColor3=math.abs(value-0.84)<=tolerance and colors.lime or colors.blue
  elseif not charge and not training then meter.Visible=false end
  if follow then
   local ball=WS:FindFirstChild(flightName)
@@ -398,9 +404,11 @@ Run.RenderStepped:Connect(function(dt)
 end)
 player:GetAttributeChangedSignal("Profile"):Connect(function() refresh(); redraw() end)
 player:GetAttributeChangedSignal("Venue"):Connect(refresh)
+player:GetAttributeChangedSignal("SessionOnly"):Connect(function()
+ if player:GetAttribute("SessionOnly") then notify("Progresso disponível apenas nesta sessão.") end
+end)
 player.CharacterAdded:Connect(function()
  stopFollow(); charge=nil; chargeHeld=false; training=false; trainPending=false
  train.Text="Treinar [E]"; meter.Visible=false
 end)
 refresh()
-

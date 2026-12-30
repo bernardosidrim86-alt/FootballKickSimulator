@@ -6,7 +6,7 @@ local config, store
 local profiles, canSave, saving = {}, {}, {}
 local function fresh()
  return {Version=2, Coins=0, Stats={Strength=0,Power=0,Precision=0,Control=0},
-  Upgrades={Strength=0,Power=0,Precision=0,Control=0,Coins=0,Training=0},
+  Upgrades={Strength=0,Power=0,Precision=0,Control=0,Speed=0,Coins=0,Training=0},
   Unlocked=1, Cards={["1:1"]=true}, CardLevels={["1:1"]=1}, Equipped="1:1", BestDistance=0, TotalKicks=0}
 end
 local function number(v, max)

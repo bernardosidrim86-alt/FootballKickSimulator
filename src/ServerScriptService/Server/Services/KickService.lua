@@ -89,14 +89,14 @@ function S.Release(player,aim)
  local equippedStadium,equippedRarity=p.Equipped:match("^(%d+):(%d+)$")
  local equipped=config.Card(tonumber(equippedStadium) or 1,tonumber(equippedRarity) or 1)
  local tolerance=0.08+0.002*p.Upgrades.Precision+0.001*p.Stats.Precision+equipped.Precision*0.0003
- local perfect=math.abs(charge-0.84)<=tolerance
+ local perfect=math.abs(charge-0.84)<=math.min(tolerance,0.22)
  local mythic=tonumber(equippedRarity)==6
  local timing=0.35+0.65*charge+(perfect and (mythic and 0.20 or 0.12) or 0)
  local stadium,rarity=p.Equipped:match("^(%d+):(%d+)$")
  local card=config.Card(tonumber(stadium) or 1,tonumber(rarity) or 1)
  local cardLevel=p.CardLevels[p.Equipped] or 1
  local speed=(config.Kick.BaseSpeed+p.Stats.Strength*config.Kick.StrengthScale
-  +p.Stats.Power*0.5+p.Upgrades.Strength*18+p.Upgrades.Power*22+card.Strength*0.4)*timing*card.Multiplier*(1+0.04*(cardLevel-1))
+  +p.Stats.Power*0.5+p.Upgrades.Strength*18+p.Upgrades.Power*22+p.Upgrades.Speed*12+card.Strength*0.4)*timing*card.Multiplier*(1+0.04*(cardLevel-1))
  speed=math.min(speed,config.Kick.MaxSpeed)
  local side=type(aim)=="number" and math.clamp(aim,-1,1) or 0
  local stability=1/(1+0.015*p.Upgrades.Control+0.002*p.Stats.Control+card.Control*0.001)
@@ -164,4 +164,3 @@ function S.Init(c,d,f)
  end)
 end
 return S
-

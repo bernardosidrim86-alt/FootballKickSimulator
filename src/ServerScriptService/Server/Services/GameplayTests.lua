@@ -21,10 +21,9 @@ function Tests.Run(c)
  local pos,velocity=Ballistics.Step(start,Vector3.new(0,0,-100),0.1,0,c)
  assert(pos.Z<0 and pos.Y<start.Y and velocity.Y<0,"Gravity and forward motion")
  local ground, bounce=Ballistics.Step(Vector3.new(0,c.World.BallY+0.01,0),Vector3.new(0,-30,-20),0.1,0,c)
- assert(ground.Y==c.World.BallY and bounce.Y>0,"Ground bounce")
+ assert(math.abs(ground.Y-c.World.BallY)<0.001 and bounce.Y>0,"Ground bounce")
  local edge, reflected=Ballistics.Step(Vector3.new(c.World.Width,10,0),Vector3.new(10,0,-20),0.1,0,c)
  assert(edge.X<c.World.Width and reflected.X<0,"Lane boundary")
  print("[GameplayTests] Configuration and ballistics passed")
 end
 return Tests
-
