@@ -40,8 +40,10 @@ action.OnServerEvent:Connect(function(player,kind,value)
  elseif kind=="TrainEnd" then finish(player)
  elseif kind=="KickStart" then Kick.Begin(player)
  elseif kind=="KickEnd" then Kick.Release(player,value)
- elseif kind=="KickTap" then Kick.Tap(player)
+ elseif kind=="KickTap" then Kick.Tap(player,value)
  elseif kind=="Visit" then Kick.Visit(player,value)
+ elseif kind=="Claim" and type(value)=="string" then
+  feedback:FireClient(player,"Message",Data.Claim(player,value) and "Recompensa do desafio recebida!" or "Desafio indisponível.")
  elseif kind=="Buy" and type(value)=="string" then
   feedback:FireClient(player,"Message",Data.Buy(player,value) and "Melhoria adquirida!" or "Compra indisponível.")
  elseif kind=="Pack" then

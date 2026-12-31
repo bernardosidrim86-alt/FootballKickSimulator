@@ -8,7 +8,7 @@ local profiles, canSave, saving = {}, {}, {}
 local function fresh()
  return {Version=2, Coins=0, Stats={Strength=0,Power=0,Precision=0,Control=0},
   Upgrades={Strength=0,Power=0,Precision=0,Control=0,Speed=0,Coins=0,Training=0},
-  Unlocked=1, Cards={["1:1"]=true}, CardLevels={["1:1"]=1}, Equipped="1:1", BestDistance=0, TotalKicks=0}
+  Unlocked=1, Cards={["1:1"]=true}, CardLevels={["1:1"]=1}, Equipped="1:1", BestDistance=0, TotalKicks=0, Claimed={}}
 end
 local function number(v, max)
  if type(v)~="number" or v~=v then return 0 end
@@ -20,6 +20,11 @@ local function migrate(raw)
  p.Coins=number(raw.Coins,1e12)
  p.BestDistance=number(raw.BestDistance,1e9)
  p.TotalKicks=number(raw.TotalKicks,1e9)
+ if type(raw.Claimed)=="table" then
+  for _,challenge in ipairs(config.Challenges) do
+   if raw.Claimed[challenge.Id]==true then p.Claimed[challenge.Id]=true end
+  end
+ end
  p.Unlocked=math.max(1,number(raw.Unlocked,#config.Stadiums))
  for _,stat in ipairs(config.Training.Stats) do
   p.Stats[stat]=number(type(raw.Stats)=="table" and raw.Stats[stat] or (stat=="Strength" and raw.Strength or 0),config.Training.MaxStat)
@@ -170,6 +175,19 @@ function S.Equip(player,id)
  p.Equipped=id
  S.Publish(player)
  return true
+end
+function S.Claim(player,id)
+ local p=profiles[player]
+ if not p or type(id)~="string" or p.Claimed[id] then return false end
+ for _,challenge in ipairs(config.Challenges) do
+  if challenge.Id==id and config.ChallengeProgress(p,challenge)>=challenge.Goal then
+   p.Claimed[id]=true
+   p.Coins+=challenge.Reward
+   S.Publish(player)
+   return true
+  end
+ end
+ return false
 end
 function S.Pack(player,index)
  local p=profiles[player]

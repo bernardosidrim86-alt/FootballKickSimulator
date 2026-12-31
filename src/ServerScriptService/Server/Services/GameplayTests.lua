@@ -11,9 +11,15 @@ function Tests.Run(c)
   for r=1,#c.Rarities do
    local card=c.Card(i,r)
    assert(card.Id==tostring(i)..":"..tostring(r),"Card identity mismatch")
+   assert(type(card.Name)=="string" and #card.Name>0,"Player name missing")
   end
  end
  assert(c.World.RunwayLength*c.MetersPerStud>previous,"Runway must reach final stadium")
+ local challengeIds={}
+ for _,challenge in ipairs(c.Challenges) do
+  assert(not challengeIds[challenge.Id] and challenge.Goal>0 and challenge.Reward>0,"Invalid challenge")
+  challengeIds[challenge.Id]=true
+ end
  for _,u in ipairs(c.Upgrades) do
   assert(c.UpgradeCost(u.Base,1)>c.UpgradeCost(u.Base,0),"Upgrade costs must increase")
  end

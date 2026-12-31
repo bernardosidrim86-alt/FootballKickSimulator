@@ -6,6 +6,7 @@ local Collection=game:GetService("CollectionService")
 local Context=game:GetService("ContextActionService")
 local Cinematic=require(script.Parent.CinematicKick)
 local RewardCinema=require(script.Parent.RewardCinema)
+local AimGuide=require(script.Parent.AimGuide)
 local Tween=game:GetService("TweenService")
 local Http=game:GetService("HttpService")
 local WS=game:GetService("Workspace")
@@ -76,24 +77,31 @@ local function gradient(o,a,b,rotation)
  g.Color=ColorSequence.new(a,b); g.Rotation=rotation or 0; g.Parent=o
  return g
 end
-local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,52))
-local hudAccent=frame(hud,UDim2.fromOffset(272,3),UDim2.fromOffset(14,3),colors.cyan)
+local hud=frame(root,UDim2.fromOffset(326,155),UDim2.fromOffset(16,52),colors.ink)
+hud.BackgroundTransparency=0.06
+local hudAccent=frame(hud,UDim2.fromOffset(298,3),UDim2.fromOffset(14,3),colors.cyan)
 gradient(hudAccent,colors.cyan,colors.violet)
-label(hud,"CENTRAL DE CAMPO",11,colors.cyan,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
-local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
-local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
-local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffset(275,20))
-local equippedLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,96),UDim2.fromOffset(275,15))
-local bar=frame(hud,UDim2.fromOffset(272,8),UDim2.fromOffset(14,113),colors.raised)
+local crest=frame(hud,UDim2.fromOffset(46,43),UDim2.fromOffset(14,14),colors.blue)
+local crestText=label(crest,"",19,colors.white,UDim2.new(),UDim2.fromScale(1,1),Enum.Font.GothamBlack)
+crestText.TextXAlignment=Enum.TextXAlignment.Center
+local clubLabel=label(hud,"CENTRAL DE CAMPO",10,colors.cyan,UDim2.fromOffset(70,10),UDim2.fromOffset(240,17),Enum.Font.GothamBold)
+local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(70,27),UDim2.fromOffset(242,29),Enum.Font.GothamBlack)
+local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,61),UDim2.fromOffset(298,22))
+local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,82),UDim2.fromOffset(298,19))
+local equippedLabel=label(hud,"",11,colors.muted,UDim2.fromOffset(14,100),UDim2.fromOffset(298,17))
+local bar=frame(hud,UDim2.fromOffset(298,7),UDim2.fromOffset(14,122),colors.raised)
 local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),colors.lime)
 gradient(fill,colors.cyan,colors.lime)
-local nextLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,121),UDim2.fromOffset(270,16))
+local nextLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,134),UDim2.fromOffset(298,17))
 local wallet=frame(root,UDim2.fromOffset(192,48),UDim2.new(1,-208,0,16))
 gradient(wallet,Color3.fromRGB(65,47,26),Color3.fromRGB(24,43,67),15)
 local coins=label(wallet,"",18,colors.lime,UDim2.fromOffset(12,8),UDim2.fromOffset(170,32),Enum.Font.GothamBlack)
-local menu=frame(root,UDim2.fromOffset(170,214),UDim2.new(1,-186,1,-232))
+local menu=frame(root,UDim2.fromOffset(170,258),UDim2.new(1,-186,0,124))
 menu.BackgroundTransparency=0.08
 label(menu,"NAVEGAÇÃO",11,colors.cyan,UDim2.fromOffset(14,7),UDim2.fromOffset(140,21),Enum.Font.GothamBlack)
+menu.Visible=false
+local menuToggle=button(root,"MENU  +",UDim2.new(1,-156,0,74),UDim2.fromOffset(140,40),colors.panel)
+menuToggle.Activated:Connect(function() menu.Visible=not menu.Visible end)
 local modal, list, title, filter
 local profile
 local landingIndex=nil
@@ -106,8 +114,12 @@ local function refresh()
  if not profile then return end
  local venue=landingIndex or player:GetAttribute("Venue") or 1
  local s=C.Stadiums[venue] or C.Stadiums[1]
- venueLabel.Text=s.Club.."  /  "..s.Name
+ venueLabel.Text=s.Name
  venueLabel.TextScaled=true
+ clubLabel.Text=s.Club
+ crestText.Text=string.upper(string.sub(s.Club,1,2))
+ crest.BackgroundColor3=s.Color
+ clubLabel.TextColor3=s.Color
  statLabel.Text=string.format("Força %d   •   Estádios %d/%d",profile.Stats.Strength,profile.Unlocked,#C.Stadiums)
  record.Text=string.format("Recorde  %.0f m",profile.BestDistance)
  local si,ri=profile.Equipped:match("^(%d+):(%d+)$")
@@ -242,49 +254,87 @@ local function collectionPage()
  end
 end
 local function nav(text,index,accent,fn)
- local b=button(menu,"",UDim2.fromOffset(9,32+(index-1)*44),UDim2.fromOffset(152,39),colors.raised,fn)
+ local b=button(menu,"",UDim2.fromOffset(9,32+(index-1)*44),UDim2.fromOffset(152,39),colors.raised,function()
+  menu.Visible=false; fn()
+ end)
  local stripe=frame(b,UDim2.fromOffset(3,21),UDim2.fromOffset(7,9),accent)
  label(b,text,14,colors.white,UDim2.fromOffset(19,0),UDim2.fromOffset(118,39),Enum.Font.GothamBold)
  local arrow=label(b,"›",18,accent,UDim2.fromOffset(135,0),UDim2.fromOffset(16,39),Enum.Font.GothamBold)
+end
+local function challengesPage()
+ page("Desafios")
+ if not profile then return end
+ for _,challenge in ipairs(C.Challenges) do
+  local id=challenge.Id
+  local progress=C.ChallengeProgress(profile,challenge)
+  local claimed=profile.Claimed and profile.Claimed[id]
+  local ready=progress>=challenge.Goal
+  local detail=string.format("%d / %d  ·  +%d ◆",math.min(progress,challenge.Goal),challenge.Goal,challenge.Reward)
+  row(challenge.Name,detail,ready and colors.lime or colors.blue,
+   claimed and "Recebido" or (ready and "Resgatar" or nil),
+   not claimed and ready and function() action:FireServer("Claim",id) end or nil)
+ end
 end
 nav("Treinos",1,colors.cyan,trainingPage)
 nav("Coleção",2,colors.violet,collectionPage)
 nav("Melhorias",3,colors.lime,upgradesPage)
 nav("Estádios",4,colors.gold,stadiumPage)
+nav("Desafios",5,colors.cyan,challengesPage)
 local function redraw()
  if activePage=="Melhorias" then upgradesPage()
  elseif activePage=="Coleção" then collectionPage()
  elseif activePage=="Estádios" then stadiumPage()
+ elseif activePage=="Desafios" then challengesPage()
  elseif activePage=="Treinamento" then trainingPage() end
 end
 local controls=frame(root,UDim2.fromOffset(354,78),UDim2.new(0.5,-177,1,-96))
 local train=button(controls,"Treinar [E]",UDim2.fromOffset(8,8),UDim2.fromOffset(128,62),colors.raised)
 local kick=button(controls,"Segure para chutar [F]",UDim2.fromOffset(143,8),UDim2.fromOffset(203,62),colors.blue)
 gradient(kick,colors.blue,colors.violet,15)
-local meter=frame(root,UDim2.fromOffset(320,58),UDim2.new(0.5,-160,1,-165),colors.ink)
+local aim=0
+local aimPanel=frame(root,UDim2.fromOffset(320,48),UDim2.new(0.5,-160,1,-155),colors.ink)
+local aimText=label(aimPanel,"MIRA  /  CENTRO",10,colors.cyan,UDim2.fromOffset(12,2),UDim2.fromOffset(240,18),Enum.Font.GothamBlack)
+local aimTrack=frame(aimPanel,UDim2.fromOffset(232,8),UDim2.fromOffset(44,29),colors.raised)
+aimTrack.Active=true
+local aimKnob=frame(aimTrack,UDim2.fromOffset(10,14),UDim2.new(0.5,-5,0.5,-7),colors.cyan)
+local aimLeft=button(aimPanel,"‹",UDim2.fromOffset(8,20),UDim2.fromOffset(30,23),colors.raised)
+local aimRight=button(aimPanel,"›",UDim2.fromOffset(282,20),UDim2.fromOffset(30,23),colors.raised)
+local function setAim(value)
+ aim=math.clamp(value,-1,1)
+ aimKnob.Position=UDim2.new((aim+1)/2,-5,0.5,-7)
+ local dir=math.abs(aim)<0.05 and "CENTRO" or (aim<0 and "ESQUERDA" or "DIREITA")
+ aimText.Text=string.format("MIRA  /  %s  ·  %d%%",dir,math.floor(math.abs(aim)*100+0.5))
+end
+local function aimAt(x)
+ local width=aimTrack.AbsoluteSize.X
+ if width>0 then setAim((x-aimTrack.AbsolutePosition.X)/width*2-1) end
+end
+aimLeft.Activated:Connect(function() setAim(aim-0.2) end)
+aimRight.Activated:Connect(function() setAim(aim+0.2) end)
+local dragging
+aimTrack.InputBegan:Connect(function(i)
+ if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+  dragging=i; aimAt(i.Position.X)
+ end
+end)
+UIS.InputChanged:Connect(function(i)
+ if dragging and (i==dragging or (dragging.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseMovement)) then
+  aimAt(i.Position.X)
+ end
+end)
+UIS.InputEnded:Connect(function(i)
+ if dragging and (i==dragging or
+  (dragging.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseButton1)) then dragging=nil end
+end)
+setAim(0)
+local meter=frame(root,UDim2.fromOffset(320,58),UDim2.new(0.5,-160,1,-216),colors.ink)
 local meterText=label(meter,"",11,colors.muted,UDim2.fromOffset(12,3),UDim2.fromOffset(295,20),Enum.Font.GothamBold)
 local track=frame(meter,UDim2.fromOffset(296,11),UDim2.fromOffset(12,32),colors.raised)
 local meterFill=frame(track,UDim2.fromScale(0,1),UDim2.fromScale(0,0),colors.blue)
 local target=frame(track,UDim2.fromOffset(3,15),UDim2.new(0.84,-1,0,-2),colors.lime)
 meter.Visible=false
 local function animate(kind)
- local char=player.Character
- if not char then return end
- local joint
- local names=kind=="Kick" and {"RightHip","Right Hip"} or {"RightShoulder","Right Shoulder"}
- for _,n in ipairs(names) do
-  joint=char:FindFirstChild(n,true)
-  if joint and joint:IsA("Motor6D") then break end
-  joint=nil
- end
- if not joint then return end
- local original=joint.C0
- tween(joint,0.12,{C0=original*CFrame.Angles(-0.8,0,0)})
- task.delay(0.13,function()
-  if not joint.Parent then return end
-  tween(joint,0.12,{C0=original*CFrame.Angles(0.9,0,0)})
-  task.delay(0.14,function() if joint.Parent then tween(joint,0.16,{C0=original}) end end)
- end)
+ if kind=="Train" then Cinematic.Train(player.Character) end
 end
 local function burst(pos,col)
  for i=1,12 do
@@ -315,7 +365,7 @@ local function endKick()
  if not chargeHeld then return end
  chargeHeld=false; charge=nil
  lastStrike=os.clock()
- action:FireServer("KickEnd",0)
+ action:FireServer("KickEnd",aim)
  task.delay(1.5,function()
   if not flightActive and not chargeHeld then Cinematic.Cancel(player.Character) end
  end)
@@ -323,10 +373,28 @@ local function endKick()
 end
 train.Activated:Connect(trainAction)
 kick.Text="CHUTAR  /  [F]"
+local pointerKick
+local lastPointerRelease=-math.huge
+kick.InputBegan:Connect(function(i)
+ if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+  startKick()
+  if chargeHeld then pointerKick=i end
+ end
+end)
+UIS.InputEnded:Connect(function(i)
+ if pointerKick and (i==pointerKick or
+  (pointerKick.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseButton1)) then
+  pointerKick=nil; lastPointerRelease=os.clock(); endKick()
+ end
+end)
 kick.Activated:Connect(function()
- if flightActive or chargeHeld or training or trainPending or not profile then return end
- lastStrike=os.clock()
- action:FireServer("KickTap")
+ if os.clock()-lastPointerRelease<0.5 or flightActive or training or trainPending or not profile then return end
+ if chargeHeld then
+  pointerKick=nil; lastPointerRelease=os.clock(); endKick()
+ else
+  lastStrike=os.clock()
+  action:FireServer("KickTap",aim)
+ end
 end)
 Context:BindActionAtPriority("FootballKick",function(_,state)
  if UIS:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
@@ -338,8 +406,11 @@ Context:BindActionAtPriority("FootballKick",function(_,state)
  return Enum.ContextActionResult.Sink
 end,false,Enum.ContextActionPriority.High.Value,Enum.KeyCode.F,Enum.KeyCode.ButtonR2)
 UIS.InputBegan:Connect(function(i,processed)
+ Cinematic.SkipArrival()
  if processed then return end
  if i.KeyCode==Enum.KeyCode.E then trainAction()
+ elseif i.KeyCode==Enum.KeyCode.Q then setAim(aim-0.2)
+ elseif i.KeyCode==Enum.KeyCode.R then setAim(aim+0.2)
  elseif i.KeyCode==Enum.KeyCode.Escape then close() end
 end)
 local followExit=button(root,"Voltar câmera",UDim2.new(0.5,-70,0,68),UDim2.fromOffset(140,34),colors.raised,function()
@@ -464,6 +535,16 @@ Collection:GetInstanceAddedSignal("VenueFlag"):Connect(addFlag)
 Collection:GetInstanceRemovedSignal("VenueFlag"):Connect(function(f) flags[f]=nil end)
 local flagClock=0
 Run.RenderStepped:Connect(function(dt)
+ aimPanel.Visible=not flightActive and not training
+ local guideVenue=player:GetAttribute("Venue") or 1
+ local guideOrigin=Vector3.new((guideVenue-1)*C.World.Spacing+(player.UserId%5-2)*1.8,C.World.BallY,12)
+ local stability=1
+ if profile then
+  local si,ri=profile.Equipped:match("^(%d+):(%d+)$")
+  local card=C.Card(tonumber(si) or 1,tonumber(ri) or 1)
+  stability=1/(1+0.015*profile.Upgrades.Control+0.002*profile.Stats.Control+card.Control*0.001)
+ end
+ AimGuide.Update(guideOrigin,Vector3.new(aim*0.22*stability,0,-1),profile~=nil and not flightActive and not training and not trainPending)
  flagClock+=dt
  if flagClock>=0.08 then
   flagClock=0
@@ -514,5 +595,19 @@ player.CharacterAdded:Connect(function()
  RewardCinema.Stop()
  stopFollow(); Cinematic.Cancel(player.Character); flightActive=false; charge=nil; chargeHeld=false; training=false; trainPending=false
  train.Text="Treinar [E]"; meter.Visible=false
+end)
+task.spawn(function()
+ local char=player.Character or player.CharacterAdded:Wait()
+ local rootPart=char:WaitForChild("HumanoidRootPart",10)
+ local world=WS:WaitForChild("FootballWorld",20)
+ if not rootPart or not world then return end
+ local deadline=os.clock()+12
+ while world:GetAttribute("RouteReady_1")~=true and os.clock()<deadline do task.wait(0.2) end
+ if player.Character==char and not flightActive and not chargeHeld and not training
+  and char:FindFirstChildOfClass("Humanoid") and char:FindFirstChildOfClass("Humanoid").MoveDirection.Magnitude==0
+  and world:GetAttribute("RouteReady_1")==true then
+  showSequence("DIA DE JOGO  /  ACADEMIA",2.2)
+  Cinematic.Arrival(char)
+ end
 end)
 refresh()

@@ -134,6 +134,12 @@ function Motion.RunUp(char,startTime,duration)
   until Workspace:GetServerTimeNow()>=deadline
  end)
 end
+function Motion.Train(char)
+ if not char then return end
+ Motion.Cancel(char)
+ local joints=findRig(char)
+ if joints then active[char]={joints=joints,start=Workspace:GetServerTimeNow(),duration=0.7,training=true} end
+end
 
 -- Remove our previous frame before Animator evaluates the next one.
 RunService.PreAnimation:Connect(function()
@@ -148,12 +154,19 @@ RunService.PreSimulation:Connect(function()
  for char,state in pairs(active) do
   local t=now-state.start
   local contact=state.duration
-  local runEnd=contact-0.38
-  blend=math.min(ease(t/0.12),ease((contact+0.72-t)/0.18))
+  local runEnd=contact-0.56
+  blend=math.min(ease(t/0.12),ease((contact+0.84-t)/0.18))
   for _,j in pairs(state.joints) do
    if j.motor.Parent then j.base=j.motor.Transform end
   end
-  if not char.Parent or t>contact+0.72 then
+  if state.training then
+   if not char.Parent or t>=contact then clear(char)
+   else
+    blend=math.sin(math.clamp(t/contact,0,1)*math.pi)
+    local pose={RH=-30,LH=-30,RK=-45,LK=-45,RA=15,LA=15,RS=40,LS=40,W=-12,R=-8,N=8}
+    apply(state.joints,pose,pose,1)
+   end
+  elseif not char.Parent or t>contact+0.84 then
    clear(char)
   elseif t<0 then
    apply(state.joints,rest,rest,1)
@@ -172,18 +185,18 @@ RunService.PreSimulation:Connect(function()
     WY=-12*stride*envelope,RY=4*stride*envelope,RZ=3*stride*envelope,
    }
    apply(state.joints,gait,gait,1)
-  elseif t<contact-0.25 then
-   apply(state.joints,rest,plant,(t-runEnd)/0.13)
-  elseif t<contact-0.09 then
-   apply(state.joints,plant,wind,(t-(contact-0.25))/0.16)
+  elseif t<contact-0.40 then
+   apply(state.joints,rest,plant,(t-runEnd)/0.16)
+  elseif t<contact-0.16 then
+   apply(state.joints,plant,wind,(t-(contact-0.40))/0.24)
   elseif t<contact then
-   apply(state.joints,wind,contact,(t-(contact-0.09))/0.09)
-  elseif t<contact+0.20 then
-   apply(state.joints,contact,follow,(t-contact)/0.20)
-  elseif t<contact+0.43 then
-   apply(state.joints,follow,balance,(t-(contact+0.20))/0.23)
+   apply(state.joints,wind,contact,(t-(contact-0.16))/0.16)
+  elseif t<contact+0.30 then
+   apply(state.joints,contact,follow,(t-contact)/0.30)
+  elseif t<contact+0.55 then
+   apply(state.joints,follow,balance,(t-(contact+0.30))/0.25)
   else
-   apply(state.joints,balance,rest,(t-(contact+0.43))/0.29)
+   apply(state.joints,balance,rest,(t-(contact+0.55))/0.29)
   end
  end
 end)

@@ -39,6 +39,21 @@ C.Upgrades = {
  {Id="Training", Name="Treino", Description="+ 1 ponto por sessão", Base=90},
 }
 function C.UpgradeCost(base, level) return math.floor(base * 1.55 ^ level) end
+C.Challenges={
+ {Id="FirstKick",Name="Estreia",Metric="Kicks",Goal=1,Reward=75},
+ {Id="QuarterPitch",Name="Chute de 250 m",Metric="Distance",Goal=250,Reward=120},
+ {Id="Kilometer",Name="Um quilômetro",Metric="Distance",Goal=1000,Reward=400},
+ {Id="TenKicks",Name="Artilheiro",Metric="Kicks",Goal=10,Reward=250},
+ {Id="ThreeVenues",Name="Circuito inicial",Metric="Venues",Goal=3,Reward=180},
+ {Id="Strength",Name="Treino de força",Metric="Strength",Goal=10,Reward=120},
+}
+function C.ChallengeProgress(profile,challenge)
+ if challenge.Metric=="Kicks" then return profile.TotalKicks or 0 end
+ if challenge.Metric=="Distance" then return profile.BestDistance or 0 end
+ if challenge.Metric=="Venues" then return profile.Unlocked or 1 end
+ if challenge.Metric=="Strength" then return profile.Stats.Strength or 0 end
+ return 0
+end
 -- Historical club players, ordered from the first to the sixth card tier.
 -- Card IDs remain stable so existing collections and equipped cards still work.
 local playerNames = {

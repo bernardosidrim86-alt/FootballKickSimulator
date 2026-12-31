@@ -10,6 +10,7 @@ local Avatar=require(script.Parent.AvatarKickMotion)
 M.RunUp=Avatar.RunUp
 M.Charge=Avatar.Charge
 M.Cancel=Avatar.Cancel
+M.Train=Avatar.Train
 local function smooth(t)
  t=math.clamp(t,0,1)
  return t*t*(3-2*t)
@@ -111,6 +112,25 @@ local function acquire(kind)
  priorType,priorSubject,priorFov=cam.CameraType,cam.CameraSubject,cam.FieldOfView
  mode=kind; cam.CameraType=Enum.CameraType.Scriptable
  return true
+end
+-- A short establishing shot on first spawn. Any input can dismiss it.
+function M.Arrival(char)
+ local root=char and char:FindFirstChild("HumanoidRootPart")
+ if not root or not acquire("arrival") then return end
+ local original=cam.CFrame
+ local started=os.clock()
+ Run:BindToRenderStep(binding,Enum.RenderPriority.Camera.Value+1,function()
+  if not root.Parent then M.StopCamera(); return end
+  local t=(os.clock()-started)/2.2
+  if t>=1 then M.StopCamera(); return end
+  local p=root.Position
+  local wide=CFrame.lookAt(p+Vector3.new(17-5*t,12-5*t,17-3*t),p+Vector3.new(0,1,-9))
+  cam.CFrame=wide:Lerp(original,smooth((t-0.63)/0.37))
+  cam.FieldOfView=64+(priorFov-64)*smooth((t-0.63)/0.37)
+ end)
+end
+function M.SkipArrival()
+ if mode=="arrival" then M.StopCamera() end
 end
 function M.RunCamera(char,ballPos,startTime,duration)
  local root=char and char:FindFirstChild("HumanoidRootPart")

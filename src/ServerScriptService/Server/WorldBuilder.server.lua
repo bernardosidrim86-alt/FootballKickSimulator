@@ -25,8 +25,8 @@ local function part(parent,name,size,cf,color,material,solid)
  p.Parent=parent
  return p
 end
-local function sign(parent,cf,title,subtitle,color)
- local p=part(parent,"Display",Vector3.new(26,8,0.6),cf,navy,Enum.Material.Metal)
+local function sign(parent,cf,title,subtitle,color,size)
+ local p=part(parent,"Display",size or Vector3.new(26,8,0.6),cf,navy,Enum.Material.Metal)
  local gui=Instance.new("SurfaceGui"); gui.Face=Enum.NormalId.Back; gui.CanvasSize=Vector2.new(800,240)
  gui.LightInfluence=0; gui.AlwaysOnTop=false; gui.MaxDistance=350; gui.Parent=p
  local a=Instance.new("TextLabel"); a.Size=UDim2.fromScale(1,0.62); a.BackgroundTransparency=1
@@ -41,6 +41,11 @@ local atmosphere=Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("A
 atmosphere.Density=0.16; atmosphere.Haze=1; atmosphere.Color=Color3.fromRGB(205,226,240); atmosphere.Parent=Lighting
 local bloom=Lighting:FindFirstChild("KickBloom") or Instance.new("BloomEffect")
 bloom.Name="KickBloom"; bloom.Intensity=0.18; bloom.Size=24; bloom.Threshold=1.35; bloom.Parent=Lighting
+local grade=Lighting:FindFirstChild("MatchdayGrade") or Instance.new("ColorCorrectionEffect")
+grade.Name="MatchdayGrade"; grade.Brightness=0.015; grade.Contrast=0.08; grade.Saturation=0.12
+grade.TintColor=Color3.fromRGB(255,248,237); grade.Parent=Lighting
+local rays=Lighting:FindFirstChild("MatchdaySun") or Instance.new("SunRaysEffect")
+rays.Name="MatchdaySun"; rays.Intensity=0.045; rays.Spread=0.75; rays.Parent=Lighting
 
 local spawn=Instance.new("SpawnLocation"); spawn.Name="AcademySpawn"; spawn.Size=Vector3.new(8,1,8)
 spawn.Position=Vector3.new(0,3,32); spawn.Transparency=1; spawn.CanCollide=false
@@ -56,6 +61,26 @@ for index,s in ipairs(C.Stadiums) do
  local trim=clubSecondary[index] or white
  local function at(dx,y,z) return CFrame.new(x+dx,y,z) end
  local function block(name,size,cf,col,mat,solid) return part(folder,name,size,cf,col,mat,solid) end
+ -- A raised city plaza anchors the stadium and its surrounding buildings.
+ block("StadiumFoundation",Vector3.new(316,2,244),at(0,-2,12),steel,Enum.Material.Concrete,true)
+ for _,side in ipairs({-1,1}) do
+  block("PlazaWalk",Vector3.new(23,0.18,218),at(side*78,-0.91,12),navy,Enum.Material.Concrete)
+  block("PlazaEdge",Vector3.new(0.45,0.15,218),at(side*89,-0.78,12),color,Enum.Material.Neon)
+  local city=Random.new(index*117+side+100)
+  for n=0,4 do
+   local z=-77+n*43
+   local height=city:NextInteger(18,42)
+   local x=side*city:NextInteger(113,135)
+   local width=city:NextInteger(17,24)
+   block("CityBuilding",Vector3.new(width,height,28),at(x,height/2-1,z),
+    n%2==0 and steel or navy,Enum.Material.Concrete)
+   block("CityCrown",Vector3.new(width+1,1.3,29),at(x,height-0.4,z),trim,Enum.Material.Metal)
+   for floor=1,4 do
+    block("CityWindows",Vector3.new(0.22,0.8,24),at(x-side*(width/2+0.12),height*floor/5-1,z),
+     floor%2==0 and color or trim,Enum.Material.Neon)
+   end
+  end
+ end
  block("Pitch",Vector3.new(76,2,120),at(0,0,13),grass,Enum.Material.Grass,true)
  -- Entry terrace and open tunnel behind the launch position.
  block("ArrivalDeck",Vector3.new(18,0.24,11),at(0,1.15,33),navy,Enum.Material.Metal)
@@ -68,13 +93,24 @@ for index,s in ipairs(C.Stadiums) do
   block("BenchBack",Vector3.new(0.5,2.3,9),at(side*19,3.2,32),navy,Enum.Material.Metal)
  end
  block("TunnelHeader",Vector3.new(23,1.3,2),at(0,13,22),navy,Enum.Material.Metal)
- sign(folder,at(0,17,22.3),s.Name,string.upper(s.Club).."  /  ENTRADA DE CAMPO",color)
+ sign(folder,at(0,16.1,22.3),s.Name,string.upper(s.Club).."  /  ENTRADA",color,Vector3.new(17,5,0.6))
  for n=0,9 do
   block("MownGrass",Vector3.new(65,0.04,11.8),at(0,1.02,-40+n*11.8),
    n%2==0 and Color3.fromRGB(46,144,78) or grass,Enum.Material.Grass)
  end
  for _,dx in ipairs({-32,32}) do block("Touchline",Vector3.new(0.25,0.05,112),at(dx,1.06,10),white) end
  for _,z in ipairs({-45,12,66}) do block("PitchLine",Vector3.new(64,0.05,0.25),at(0,1.06,z),white) end
+ for _,z in ipairs({-27,48}) do
+  block("PenaltyLine",Vector3.new(42,0.05,0.24),at(0,1.09,z),white)
+ end
+ for _,side in ipairs({-1,1}) do
+  for _,z in ipairs({-36,57}) do
+   block("PenaltySide",Vector3.new(0.24,0.05,18),at(side*21,1.09,z),white)
+  end
+ end
+ for _,z in ipairs({-34,55}) do
+  block("PenaltySpot",Vector3.new(0.7,0.05,0.7),at(0,1.1,z),white)
+ end
  for n=0,23 do
   local a=n*math.pi/12
   block("CenterCircle",Vector3.new(2.1,0.05,0.22),at(8*math.cos(a),1.07,12+8*math.sin(a))*CFrame.Angles(0,-a-math.pi/2,0),white)
@@ -179,6 +215,12 @@ for index,s in ipairs(C.Stadiums) do
   end
  end
  block("GoalCrossbar",Vector3.new(24.5,0.55,0.55),at(0,12.7,-44),white,Enum.Material.Metal)
+ for dx=-12,12,2 do
+  block("BackNetVertical",Vector3.new(0.09,11,0.09),at(dx,7,-49),white)
+ end
+ for y=2,12,2 do
+  block("BackNetHorizontal",Vector3.new(24,0.09,0.09),at(0,y,-49),white)
+ end
  sign(folder,at(0,19,65),s.Name,string.upper(s.Club).."  /  KICK ACADEMY",color)
  for _,dx in ipairs({-37,37}) do
   for _,z in ipairs({-42,61}) do
@@ -371,10 +413,18 @@ for index,s in ipairs(C.Stadiums) do
   local venue=C.Stadiums[i]
   local col=venue.Color
   local cursor=nearZ
+  local sections=0
   while cursor>farZ do
    local length=math.min(1900,cursor-farZ)
    local mid=cursor-length/2
    for _,side in ipairs({-1,1}) do
+    -- Mown strips run the length of each terrace section.
+    if side==1 then
+     for stripe=-2,2 do
+      routeBlock("RouteMowing",Vector3.new(12.8,0.035,length),at(stripe*12.8,1.025,mid),
+       stripe%2==0 and Color3.fromRGB(43,134,75) or Color3.fromRGB(36,123,66),Enum.Material.Grass)
+     end
+    end
     for tier=0,2 do
      local dx=side*(40+tier*4)
      routeBlock("ContinuousTerrace",Vector3.new(10,2.1,length),at(dx,2+tier*3.2,mid),
@@ -386,16 +436,20 @@ for index,s in ipairs(C.Stadiums) do
     routeBlock("RouteRoofLight",Vector3.new(0.5,0.45,length),at(side*42,12.65,mid),col,Enum.Material.Neon)
    end
    cursor-=length
-   task.wait()
+   sections+=1
+   if sections%4==0 then task.wait() end
   end
   -- Repeated boards identify the active venue even between entrances.
   local z=nearZ-120
+  local boards=0
   while z>farZ+30 do
    for _,side in ipairs({-1,1}) do
     routeSign(i,side*35.5,8,z,-side*math.pi/2)
     routeBlock("RouteSupport",Vector3.new(0.8,12,0.8),at(side*55,6,z),steel,Enum.Material.Metal)
    end
-   z-=850
+   z-=1400
+   boards+=1
+   if boards%16==0 then task.wait() end
   end
  end
  local function arena(i,z)
@@ -408,6 +462,27 @@ for index,s in ipairs(C.Stadiums) do
   venueFolder.Parent=route
   local function localBlock(name,size,cf,c,mat)
    return part(venueFolder,name,size,cf,c,mat,false)
+  end
+  -- Marked playing surfaces and open entrances make each milestone a real venue.
+  localBlock("ArenaMidline",Vector3.new(64,0.05,0.3),at(0,1.09,z),white)
+  for n=0,23 do
+   local angle=n*math.pi/12
+   local cf=at(math.cos(angle)*8,1.10,z+math.sin(angle)*8)*CFrame.Angles(0,-angle-math.pi/2,0)
+   localBlock("ArenaCenterCircle",Vector3.new(2.1,0.05,0.22),cf,white)
+  end
+  for _,endSide in ipairs({-1,1}) do
+   local endZ=z+endSide*84
+   for _,side in ipairs({-1,1}) do
+    localBlock("EntrancePylon",Vector3.new(2,19,2),at(side*33,9.5,endZ),steel,Enum.Material.Metal)
+    localBlock("PylonLight",Vector3.new(0.5,17,2.1),at(side*31.8,9.5,endZ),col,Enum.Material.Neon)
+    for tier=1,3 do
+     localBlock("EndTerrace",Vector3.new(20,2.2,8),at(side*23,2+tier*3.2,endZ+endSide*tier*2),
+      tier%2==0 and steel or navy,Enum.Material.Concrete)
+     localBlock("EndTerraceSeats",Vector3.new(18,0.5,5),at(side*23,3.4+tier*3.2,endZ+endSide*tier*2),col)
+    end
+   end
+   localBlock("EntranceLintel",Vector3.new(68,1.2,2),at(0,19,endZ),navy,Enum.Material.Metal)
+   sign(venueFolder,at(0,23,endZ+0.8),venue.Name,string.upper(venue.Club),col,Vector3.new(20,5,0.6))
   end
   -- Open ends preserve the flight corridor. Curved side stands give each
   -- milestone an identifiable silhouette without obstructing the ball.

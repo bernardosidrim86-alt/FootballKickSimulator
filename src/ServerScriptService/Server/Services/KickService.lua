@@ -100,15 +100,15 @@ function S.Begin(player)
  charges[player]=now()
  feedback:FireClient(player,"Charge",charges[player])
 end
-function S.Tap(player)
+function S.Tap(player,aim)
  if not prepare(player) then return end
  charges[player]=now()-1.2*0.84
- S.Release(player,0)
+ S.Release(player,aim)
 end
 function S.Release(player,aim)
  local start=charges[player]; charges[player]=nil
  if flights[player] then return end
- if not start then S.Tap(player); return end
+ if not start then S.Tap(player,aim); return end
  local t=now()
  if lastKick[player] and t-lastKick[player]<config.Kick.Cooldown then return end
  local p=data.Get(player)
@@ -119,6 +119,8 @@ function S.Release(player,aim)
  local duration=math.max(0,t-start)
  local phase=(duration/1.2)%2
  local charge=phase<=1 and phase or 2-phase
+ -- A short tap is the accessible instant-shot input.
+ if duration<0.16 then charge=0.84 end
  local equippedStadium,equippedRarity=p.Equipped:match("^(%d+):(%d+)$")
  local equipped=config.Card(tonumber(equippedStadium) or 1,tonumber(equippedRarity) or 1)
  local tolerance=0.08+0.002*p.Upgrades.Precision+0.001*p.Stats.Precision+equipped.Precision*0.0003
@@ -131,7 +133,7 @@ function S.Release(player,aim)
  local speed=(config.Kick.BaseSpeed+p.Stats.Strength*config.Kick.StrengthScale
   +p.Stats.Power*0.5+p.Upgrades.Strength*18+p.Upgrades.Power*22+p.Upgrades.Speed*12+card.Strength*0.4)*timing*card.Multiplier*(1+0.04*(cardLevel-1))
  speed=math.min(speed,config.Kick.MaxSpeed)
- local side=type(aim)=="number" and math.clamp(aim,-1,1) or 0
+ local side=type(aim)=="number" and aim==aim and math.clamp(aim,-1,1) or 0
  local stability=1/(1+0.015*p.Upgrades.Control+0.002*p.Stats.Control+card.Control*0.001)
  local lateral=side*0.22*stability
  local direction=Vector3.new(lateral,0,-1).Unit
