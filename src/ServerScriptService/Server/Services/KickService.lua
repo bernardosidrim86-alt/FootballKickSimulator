@@ -13,6 +13,10 @@ end
 local function station(player)
  return Vector3.new(origin(player)+(player.UserId%5-2)*1.8,config.World.BallY,12)
 end
+local function routeReady(index)
+ local world=Workspace:FindFirstChild("FootballWorld")
+ return world and world:GetAttribute("RouteReady_"..index)==true
+end
 local function reset(player)
  local ball=balls[player]
  if not ball or not ball.Parent then
@@ -57,6 +61,10 @@ function S.Visit(player,index)
  local p=data.Get(player)
  if not p or type(index)~="number" or index%1~=0 or index<1 or index>#config.Stadiums then return end
  if flights[player] then return end
+ if not routeReady(index) then
+  feedback:FireClient(player,"Message","Estádio carregando. Tente novamente em instantes.")
+  return
+ end
  venues[player]=index
  charges[player]=nil
  local char=player.Character
@@ -71,6 +79,10 @@ local function prepare(player)
   return false
  end
  if flights[player] then return false end
+ if not routeReady(venues[player] or 1) then
+  feedback:FireClient(player,"Message","Carregando a rota dos estádios...")
+  return false
+ end
  local character=player.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
@@ -165,12 +177,22 @@ function S.Release(player,aim)
   feedback:FireClient(player,"Flight",ball.Name,perfect,pos,{Velocity=velocity,StartTime=now(),Center=origin(player)})
  end)
 end
+local function landingVenue(meters)
+ local index=1
+ for i,stadium in ipairs(config.Stadiums) do
+  if stadium.Distance>meters then break end
+  index=i
+ end
+ return index
+end
 local function finishFlight(player,flight,meters)
  if flights[player]~=flight or not player.Parent then return end
  flights[player]=nil
  local reward,unlocked=data.FinishKick(player,meters)
- feedback:FireClient(player,"Result",math.floor(meters),reward or 0,unlocked or {})
- reset(player)
+ -- Keep the ball at the landing point until the next explicit prepare/visit.
+ -- Resetting here made the ball jump back to the launch pad during the reveal.
+ feedback:FireClient(player,"Result",math.floor(meters),reward or 0,unlocked or {},
+  flight.LandingIndex or landingVenue(meters))
 end
 function S.Init(c,d,f)
  config,data,feedback=c,d,f
@@ -207,7 +229,9 @@ function S.Init(c,d,f)
     local pos,v=Ballistics.Step(flight.Pos,flight.Velocity,step,flight.X,config)
     if not flight.Landed and previous.Y>config.World.BallY+0.01 and pos.Y<=config.World.BallY+0.01 then
      flight.Landed=true
-     feedback:FireClient(player,"Landing",pos,now())
+     local dxz=Vector3.new(pos.X-flight.Start.X,0,pos.Z-flight.Start.Z)
+     flight.LandingIndex=landingVenue(dxz.Magnitude*config.MetersPerStud)
+     feedback:FireClient(player,"Landing",pos,now(),flight.LandingIndex)
     end
     flight.Pos,flight.Velocity=pos,v
     done=flight.Elapsed>=config.Kick.MaxSeconds or pos.Z<12-config.World.RunwayLength+30

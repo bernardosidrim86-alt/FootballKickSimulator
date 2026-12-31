@@ -79,7 +79,7 @@ end
 local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,52))
 local hudAccent=frame(hud,UDim2.fromOffset(272,3),UDim2.fromOffset(14,3),colors.cyan)
 gradient(hudAccent,colors.cyan,colors.violet)
-label(hud,"CINEMA  /  EDIÇÃO 5",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
+label(hud,"ESTÁDIOS  /  EDIÇÃO 6",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
 local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
 local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
 local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffset(275,20))
@@ -95,6 +95,7 @@ local menu=frame(root,UDim2.fromOffset(152,278),UDim2.new(1,-168,0,76))
 label(menu,"CENTRAL",11,colors.muted,UDim2.fromOffset(12,7),UDim2.fromOffset(128,19),Enum.Font.GothamBold)
 local modal, list, title, filter
 local profile
+local landingIndex=nil
 local function read()
  local raw=player:GetAttribute("Profile")
  if raw then local ok,p=pcall(function() return Http:JSONDecode(raw) end); if ok then profile=p end end
@@ -102,7 +103,7 @@ end
 local function refresh()
  read()
  if not profile then return end
- local venue=player:GetAttribute("Venue") or 1
+ local venue=landingIndex or player:GetAttribute("Venue") or 1
  local s=C.Stadiums[venue] or C.Stadiums[1]
  venueLabel.Text=s.Club.."  /  "..s.Name
  venueLabel.TextScaled=true
@@ -382,6 +383,7 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
   if chargeHeld then charge=a; meter.Visible=true end
  elseif kind=="RunUp" then
   if player.Character then
+   landingIndex=nil
    flightActive=true; runAwaiting=true; chargeHeld=false; charge=nil; meter.Visible=training~=false
    Cinematic.RunUp(player.Character,b,c)
    Cinematic.RunCamera(player.Character,a,b,c)
@@ -405,7 +407,11 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
  elseif kind=="FlightSync" then
   Cinematic.SyncFlight(a,b,c)
  elseif kind=="Landing" then
-  if follow then Cinematic.Landing(a,Cinematic.GetFlightBall(),C.Stadiums[player:GetAttribute("Venue") or 1]) end
+  landingIndex=C.Stadiums[c] and c or nil
+  local venue=landingIndex and C.Stadiums[landingIndex]
+  refresh()
+  if venue then showSequence("ATERRISSAGEM  /  "..venue.Name,2.1) end
+  if follow then Cinematic.Landing(a,Cinematic.GetFlightBall(),venue) end
  elseif kind=="KickVisual" then
   if a==player.UserId then return end
   local who=Players:GetPlayerByUserId(a)
@@ -416,11 +422,15 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
    end
   end
  elseif kind=="Result" then
-  stopFollow(); close(); flightActive=true
-  RewardCinema.Play(pg,{distance=a,coins=b,cards=c},C,function()
-  flightActive=false
+  local venue=C.Stadiums[d] or (landingIndex and C.Stadiums[landingIndex])
+  -- Keep the landing shot visible behind the reward reveal. The next kick
+  -- explicitly resets the ball on the server.
+  close(); flightActive=true
+  RewardCinema.Play(pg,{distance=a,coins=b,cards=c,venue=venue and venue.Name},C,function()
+  stopFollow(); flightActive=false; landingIndex=nil; refresh()
   page("Resultado do chute")
   row("Distância",string.format("%.0f metros",a),colors.lime,nil,nil)
+  if venue then row("Estádio da queda",venue.Name.."  /  "..venue.Club,venue.Color,nil,nil) end
   row("Recompensa","+"..b.." moedas",colors.blue,nil,nil)
   if c then
    for _,card in ipairs(c) do
@@ -491,7 +501,7 @@ player:GetAttributeChangedSignal("SessionOnly"):Connect(function()
 end)
 player.CharacterRemoving:Connect(function(char)
  RewardCinema.Stop(); stopFollow(); Cinematic.Cancel(char)
- runAwaiting=false; flightActive=false
+ runAwaiting=false; flightActive=false; landingIndex=nil; refresh()
 end)
 player.CharacterAdded:Connect(function()
  RewardCinema.Stop()

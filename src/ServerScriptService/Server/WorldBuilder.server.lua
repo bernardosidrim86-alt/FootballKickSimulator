@@ -318,6 +318,110 @@ for index,s in ipairs(C.Stadiums) do
   local z=12-meters/C.MetersPerStud
   block("DistanceMark",Vector3.new(64,0.05,0.55),at(0,1.06,z),white)
  end
+ -- The route is a continuous, physical stadium district. Each milestone opens
+ -- a named arena; its stands and banners continue until the next milestone.
+ local route=Instance.new("Folder"); route.Name="StadiumRoute"; route.Parent=folder
+ local function routeBlock(name,size,cf,col,mat)
+  return part(route,name,size,cf,col,mat,false)
+ end
+ local function marker(i) return 12-C.Stadiums[i].Distance/C.MetersPerStud end
+ local function routeSign(i,dx,y,z,rotation)
+  local venue=C.Stadiums[i]
+  sign(route,at(dx,y,z)*CFrame.Angles(0,rotation or 0,0),
+   venue.Name,string.upper(venue.Club).."  /  ARENA",venue.Color)
+ end
+ -- Straight sections use long parts to keep the route inexpensive to render.
+ local function corridor(i,nearZ,farZ)
+  local venue=C.Stadiums[i]
+  local col=venue.Color
+  local cursor=nearZ
+  while cursor>farZ do
+   local length=math.min(1900,cursor-farZ)
+   local mid=cursor-length/2
+   for _,side in ipairs({-1,1}) do
+    for tier=0,2 do
+     local dx=side*(40+tier*4)
+     routeBlock("ContinuousTerrace",Vector3.new(10,2.1,length),at(dx,2+tier*3.2,mid),
+      tier%2==0 and steel or navy,Enum.Material.Concrete)
+     routeBlock("ContinuousSeats",Vector3.new(7,0.45,length),at(dx,3.25+tier*3.2,mid),
+      tier==1 and col or Color3.fromRGB(47,66,90))
+    end
+    routeBlock("RouteCanopy",Vector3.new(17,1.1,length),at(side*50,13.2,mid),navy,Enum.Material.Metal)
+    routeBlock("RouteRoofLight",Vector3.new(0.5,0.45,length),at(side*42,12.65,mid),col,Enum.Material.Neon)
+   end
+   cursor-=length
+   task.wait()
+  end
+  -- Repeated boards identify the active venue even between entrances.
+  local z=nearZ-120
+  while z>farZ+30 do
+   for _,side in ipairs({-1,1}) do
+    routeSign(i,side*35.5,8,z,-side*math.pi/2)
+    routeBlock("RouteSupport",Vector3.new(0.8,12,0.8),at(side*55,6,z),steel,Enum.Material.Metal)
+   end
+   z-=850
+  end
+ end
+ local function arena(i,z)
+  local venue=C.Stadiums[i]
+  local col=venue.Color
+  local venueFolder=Instance.new("Folder")
+  venueFolder.Name=string.format("%02d_%s",i,venue.Name)
+  venueFolder:SetAttribute("StadiumIndex",i)
+  venueFolder:SetAttribute("StadiumDistance",venue.Distance)
+  venueFolder.Parent=route
+  local function localBlock(name,size,cf,c,mat)
+   return part(venueFolder,name,size,cf,c,mat,false)
+  end
+  -- Open ends preserve the flight corridor. Curved side stands give each
+  -- milestone an identifiable silhouette without obstructing the ball.
+  for _,side in ipairs({-1,1}) do
+   for section=0,5 do
+    local z0=z+90-section*30
+    local z1=z0-30
+    local zm=(z0+z1)/2
+    local a=(section+0.5)/6*math.pi
+    local swell=math.sin(a)
+    for tier=0,2 do
+     local dx=side*(38+tier*4+3*swell)
+     local y=2+tier*3.4
+     local cf=at(dx,y,zm)*CFrame.Angles(0,side*math.cos(a)*0.10,0)
+     localBlock("BowlTier",Vector3.new(11,2.2,30.5),cf,tier%2==0 and steel or navy,Enum.Material.Concrete)
+     localBlock("ClubSeats",Vector3.new(7.5,0.55,27),cf*CFrame.new(-side*0.6,1.4,0),
+      (section+i+tier)%3==0 and white or col,Enum.Material.SmoothPlastic)
+    end
+    local roof=at(side*(50+3*swell),14+2*math.sin(a)+i%3,zm)
+     *CFrame.Angles(0,side*math.cos(a)*0.10,side*(0.06+(i%4)*0.025))
+    localBlock("SignatureCanopy",Vector3.new(18,1,30.8),roof,i%2==0 and steel or navy,Enum.Material.Metal)
+    localBlock("CanopyLight",Vector3.new(0.5,0.45,28.8),roof*CFrame.new(-side*8.5,-0.45,0),col,Enum.Material.Neon)
+    if (section+i)%3==0 then
+     local h=5+(i%4)*1.5
+     localBlock("RoofFin",Vector3.new(1.1,h,3),roof*CFrame.new(side*5,h/2,0)
+      *CFrame.Angles(0,0,side*0.15),col,Enum.Material.Metal)
+    end
+   end
+   -- Boards face the incoming ball and repeat on both inner stands.
+   sign(venueFolder,at(side*22,16,z+72),venue.Name,string.upper(venue.Club).."  /  ARENA",col)
+   sign(venueFolder,at(side*35,9,z)*CFrame.Angles(0,-side*math.pi/2,0),
+    venue.Name,string.upper(venue.Club),col)
+  end
+ end
+ local endZ=-47-length
+ local firstBoundary=math.max(endZ,marker(2)+90)
+ if #C.Stadiums==1 then
+  corridor(1,-90,endZ)
+ else
+  corridor(1,-90,firstBoundary)
+  for i=2,#C.Stadiums do
+   local z=marker(i)
+   if z-90>=endZ then
+    arena(i,z)
+    local nextBoundary=i<#C.Stadiums and math.max(endZ,marker(i+1)+90) or endZ
+    corridor(i,z-90,nextBoundary)
+   end
+  end
+ end
+ world:SetAttribute("RouteReady_"..index,true)
  task.wait()
 end
 print("[FootballWorld] Venues ready")
