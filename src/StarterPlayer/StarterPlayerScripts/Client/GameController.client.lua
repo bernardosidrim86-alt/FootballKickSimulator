@@ -5,6 +5,7 @@ local Run=game:GetService("RunService")
 local Collection=game:GetService("CollectionService")
 local Context=game:GetService("ContextActionService")
 local Cinematic=require(script.Parent.CinematicKick)
+local RewardCinema=require(script.Parent.RewardCinema)
 local Tween=game:GetService("TweenService")
 local Http=game:GetService("HttpService")
 local WS=game:GetService("Workspace")
@@ -376,29 +377,35 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
   if r then burst(r.Position,colors.lime) end
  elseif kind=="Charge" then
   if chargeHeld then charge=a; meter.Visible=true end
+ elseif kind=="RunUp" then
+  if player.Character then
+   flightActive=true; chargeHeld=false; charge=nil; meter.Visible=training~=false
+   Cinematic.RunUp(player.Character,b,c)
+   Cinematic.RunCamera(player.Character,a,b,c)
+  end
  elseif kind=="Flight" then
   flightActive=true; charge=nil; chargeHeld=false; meter.Visible=training~=false; sound("Kick")
   local ball=WS:FindFirstChild(a) or WS:WaitForChild(a,2)
   if ball and ball:IsA("BasePart") then
-   follow=Cinematic.Follow(ball,player.Character,c)
+   follow=Cinematic.Follow(ball,player.Character,c,d,C)
    followExit.Visible=follow
   end
   if b then notify("Chute perfeito!") end
+ elseif kind=="Landing" then
+  if follow then Cinematic.Landing(a,Cinematic.GetFlightBall()) end
  elseif kind=="KickVisual" then
+  if a==player.UserId then return end
   local who=Players:GetPlayerByUserId(a)
   if who and who.Character and typeof(b)=="Vector3" and type(c)=="number" and type(d)=="number" then
    local cam=WS.CurrentCamera
    if who==player or (cam and (cam.CFrame.Position-b).Magnitude<180) then
     Cinematic.RunUp(who.Character,c,d)
-    if who==player then
-     flightActive=true; chargeHeld=false; charge=nil; meter.Visible=training~=false
-     showSequence("CORRIDA  •  CHUTE",d)
-     Cinematic.RunCamera(who.Character,b,c,d)
-    end
    end
   end
  elseif kind=="Result" then
-  flightActive=false; stopFollow()
+  stopFollow(); close(); flightActive=true
+  RewardCinema.Play(pg,{distance=a,coins=b,cards=c},C,function()
+  flightActive=false
   page("Resultado do chute")
   row("Distância",string.format("%.0f metros",a),colors.lime,nil,nil)
   row("Recompensa","+"..b.." moedas",colors.blue,nil,nil)
@@ -410,6 +417,7 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
    end
    if #c>0 then sound("Unlock") end
   end
+  end)
  elseif kind=="Reward" then rewardCard(a,b,false,c,d)
  elseif kind=="Venue" then
   refresh(); showSequence(C.Stadiums[a].Name.."  /  "..C.Stadiums[a].Club,2.5)
@@ -465,6 +473,7 @@ player:GetAttributeChangedSignal("SessionOnly"):Connect(function()
  if player:GetAttribute("SessionOnly") then notify("Progresso disponível apenas nesta sessão.") end
 end)
 player.CharacterAdded:Connect(function()
+ RewardCinema.Stop()
  stopFollow(); Cinematic.Cancel(player.Character); flightActive=false; charge=nil; chargeHeld=false; training=false; trainPending=false
  train.Text="Treinar [E]"; meter.Visible=false
 end)

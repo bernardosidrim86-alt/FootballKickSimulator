@@ -5,7 +5,7 @@ local Ballistics=require(script.Parent.Ballistics)
 local S = {}
 local config, data, feedback
 local balls, flights, charges, venues, lastKick = {}, {}, {}, {}, {}
-local RUN_DURATION=0.9
+local RUN_DURATION=1.25
 local function now() return Workspace:GetServerTimeNow() end
 local function origin(player)
  return ((venues[player] or 1)-1)*config.World.Spacing
@@ -141,6 +141,7 @@ function S.Release(player,aim)
  local wasAnchored=root.Anchored
  root.Anchored=true
  local runStart=now()
+ feedback:FireClient(player,"RunUp",pos,runStart,RUN_DURATION)
  feedback:FireAllClients("KickVisual",player.UserId,pos,runStart,RUN_DURATION)
  task.spawn(function()
   while flights[player]==flight and character.Parent and root.Parent and player.Parent do
@@ -161,8 +162,15 @@ function S.Release(player,aim)
   end
   if trail then trail.Enabled=true end
   flight.Armed=true
-  feedback:FireClient(player,"Flight",ball.Name,perfect,pos)
+  feedback:FireClient(player,"Flight",ball.Name,perfect,pos,{Velocity=velocity,StartTime=now(),Center=origin(player)})
  end)
+end
+local function finishFlight(player,flight,meters)
+ if flights[player]~=flight or not player.Parent then return end
+ flights[player]=nil
+ local reward,unlocked=data.FinishKick(player,meters)
+ feedback:FireClient(player,"Result",math.floor(meters),reward or 0,unlocked or {})
+ reset(player)
 end
 function S.Init(c,d,f)
  config,data,feedback=c,d,f
@@ -188,16 +196,22 @@ function S.Init(c,d,f)
  for _,p in ipairs(Players:GetPlayers()) do bind(p) end
  RunService.Heartbeat:Connect(function(dt)
   for player,flight in pairs(flights) do
-   if not flight.Armed then continue end
+   if not flight.Armed or flight.Hold then continue end
    local remaining=math.min(dt,0.2)
    local done=false
    while remaining>0 and not done do
     local step=math.min(remaining,1/60)
     remaining-=step
     flight.Elapsed+=step
+    local previous=flight.Pos
     local pos,v=Ballistics.Step(flight.Pos,flight.Velocity,step,flight.X,config)
+    if not flight.Landed and previous.Y>config.World.BallY+0.01 and pos.Y<=config.World.BallY+0.01 then
+     flight.Landed=true
+     feedback:FireClient(player,"Landing",pos,now())
+    end
     flight.Pos,flight.Velocity=pos,v
     done=flight.Elapsed>=config.Kick.MaxSeconds or pos.Z<12-config.World.RunwayLength+30
+     or flight.Landed==true
      or (Vector3.new(v.X,0,v.Z).Magnitude<2 and pos.Y<=config.World.BallY+0.01)
    end
    local pos=flight.Pos
@@ -206,10 +220,10 @@ function S.Init(c,d,f)
    local meters=delta.Magnitude*config.MetersPerStud
    player:SetAttribute("FlightMeters",math.floor(meters))
    if done then
-    flights[player]=nil
-    local reward,unlocked=data.FinishKick(player,meters)
-    feedback:FireClient(player,"Result",math.floor(meters),reward or 0,unlocked or {})
-    reset(player)
+    if flight.Landed then
+     flight.Hold=true
+     task.delay(1.35,function() finishFlight(player,flight,meters) end)
+    else finishFlight(player,flight,meters) end
    end
   end
  end)

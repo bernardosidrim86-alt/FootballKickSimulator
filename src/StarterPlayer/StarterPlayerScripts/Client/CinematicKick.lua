@@ -4,219 +4,274 @@ local Debris=game:GetService("Debris")
 local Lighting=game:GetService("Lighting")
 local WS=game:GetService("Workspace")
 local Players=game:GetService("Players")
+local Motion=require(game:GetService("ReplicatedStorage").Shared.FlightMotion)
 local M={}
-local poses={
- Windup={RightHip=-57,LeftHip=15,RightShoulder=43,LeftShoulder=-38,Waist=18,Root=10},
- Contact={RightHip=83,LeftHip=-16,RightShoulder=-52,LeftShoulder=44,Waist=-20,Root=-14},
- Follow={RightHip=53,LeftHip=9,RightShoulder=-32,LeftShoulder=30,Waist=-10,Root=-6},
- Rest={RightHip=0,LeftHip=0,RightShoulder=0,LeftShoulder=0,Waist=0,Root=0},
-}
 local names={
- RightHip={"RightHip","Right Hip"},LeftHip={"LeftHip","Left Hip"},
- RightShoulder={"RightShoulder","Right Shoulder"},LeftShoulder={"LeftShoulder","Left Shoulder"},
- Waist={"Waist"},Root={"RootJoint","Root"},
- RightKnee={"RightKnee"},LeftKnee={"LeftKnee"},
- RightElbow={"RightElbow"},LeftElbow={"LeftElbow"},
+ RH="RightHip",LH="LeftHip",RK="RightKnee",LK="LeftKnee",
+ RA="RightAnkle",LA="LeftAnkle",RS="RightShoulder",LS="LeftShoulder",
+ RE="RightElbow",LE="LeftElbow",W="Waist",R="Root",N="Neck"
 }
+local aliases={RH="Right Hip",LH="Left Hip",RS="Right Shoulder",LS="Left Shoulder",R="RootJoint"}
+local rest={}
+local wind={RH=-66,LH=13,RK=-35,LK=-12,RS=50,LS=-52,RE=18,LE=15,W=-15,R=10,N=-8}
+local contact={RH=94,LH=-12,RK=-9,LK=-16,RA=22,RS=-62,LS=48,RE=13,LE=22,W=22,R=-13,N=-9}
+local followPose={RH=66,LH=-17,RK=-20,LK=-20,RA=12,RS=-42,LS=35,RE=18,LE=18,W=14,R=-9,N=-4}
+local balance={RH=17,LH=-8,RK=-22,LK=-14,RS=-15,LS=18,W=4,R=2}
 local rigs=setmetatable({},{__mode="k"})
-local function rig(char)
+local function findRig(char)
  if not char then return end
  if rigs[char] then return rigs[char] end
  local r={joints={}}
- for key,aliases in pairs(names) do
-  for _,name in ipairs(aliases) do
-   local joint=char:FindFirstChild(name,true)
-   if joint and joint:IsA("Motor6D") then
-    r.joints[key]={joint=joint,base=joint.C0}
-    break
-   end
-  end
+ local motors={}
+ for _,obj in ipairs(char:GetDescendants()) do
+  if obj:IsA("Motor6D") then motors[obj.Name]=obj end
  end
+ for key,name in pairs(names) do
+  local j=motors[name] or motors[aliases[key] or ""]
+  if j then r.joints[key]={motor=j,base=j.C0,angle=0} end
+ end
+ if not next(r.joints) then return end
  rigs[char]=r
  return r
 end
-local function apply(r,a,b,t)
- if not r then return end
- local smooth=t*t*(3-2*t)
- for key,j in pairs(r.joints) do
-  if j.joint.Parent then
-   local x=(poses[a][key] or 0)*(1-smooth)+(poses[b][key] or 0)*smooth
-   j.angle=x
-   j.joint.C0=j.base*CFrame.Angles(math.rad(x),0,0)
+local function lock(char,r)
+ if r.locked then return end
+ r.locked=true
+ if char==Players.LocalPlayer.Character then
+  local animate=char:FindFirstChild("Animate")
+  if animate and animate:IsA("LocalScript") then
+   r.animate=animate; r.wasDisabled=animate.Disabled; animate.Disabled=true
+  end
+  local hum=char:FindFirstChildOfClass("Humanoid")
+  local animator=hum and hum:FindFirstChildOfClass("Animator")
+  if animator then
+   for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0.08) end
   end
  end
 end
 local function restore(r)
  if not r then return end
  for _,j in pairs(r.joints) do
-  j.angle=0
-  if j.joint.Parent then j.joint.C0=j.base end
+  if j.motor.Parent then j.motor.C0=j.base; j.motor.Transform=CFrame.identity end
+ end
+ if r.animate and r.animate.Parent then r.animate.Disabled=r.wasDisabled end
+ r.locked=false; r.animate=nil; r.mode=nil
+end
+local function smooth(t)
+ t=math.clamp(t,0,1)
+ return t*t*(3-2*t)
+end
+local function pose(r,a,b,t)
+ local u=smooth(t)
+ for key,j in pairs(r.joints) do
+  if j.motor.Parent then
+   local angle=(a[key] or 0)*(1-u)+(b[key] or 0)*u
+   j.angle=angle
+   -- Rotate in the parent limb's frame so R15 attachment orientations are respected.
+   j.motor.C0=CFrame.new(j.base.Position)*CFrame.Angles(math.rad(angle),0,0)*j.base.Rotation
+   j.motor.Transform=CFrame.identity
+  end
  end
 end
-local function animate(char,charging)
- local r=rig(char)
+function M.Charge(char)
+ local r=findRig(char)
  if not r then return end
- r.mode=charging and "charge" or "strike"
- r.start=os.clock()
- r.syncStrike=nil
- r.initial={}
- for key,j in pairs(r.joints) do r.initial[key]=j.angle or 0 end
+ lock(char,r); r.mode="charge"; r.started=os.clock()
 end
-function M.Charge(char) animate(char,true) end
-function M.Strike(char) animate(char,false) end
 function M.RunUp(char,startTime,duration)
- local r=rig(char)
+ local r=findRig(char)
  if not r then return end
- r.mode="run"; r.runStart=startTime; r.duration=duration
+ lock(char,r); r.mode="run"; r.started=startTime; r.duration=duration
 end
 function M.Cancel(char)
  local r=rigs[char]
- if r then r.mode=nil; restore(r); rigs[char]=nil end
+ if r then restore(r); rigs[char]=nil end
 end
 Run.PreSimulation:Connect(function()
  for char,r in pairs(rigs) do
   if not char.Parent then restore(r); rigs[char]=nil
-  elseif r.mode then
-   local t=r.syncStrike and math.max(0,WS:GetServerTimeNow()-r.syncStrike) or os.clock()-r.start
-   if r.mode=="run" then
-    local elapsed=math.max(0,WS:GetServerTimeNow()-r.runStart)
-    if elapsed>=r.duration-0.18 then
-     animate(char,false)
-     r.syncStrike=r.runStart+r.duration-0.18
-    else
-     local u=elapsed/(r.duration-0.18)
-     local stride=math.sin(u*math.pi*5)
-     local envelope=math.min(1,u*9,(1-u)*8)
-     local angles={RightHip=48*stride*envelope,LeftHip=-48*stride*envelope,
-      RightShoulder=-40*stride*envelope,LeftShoulder=40*stride*envelope,
-      RightKnee=-math.max(0,-stride)*42*envelope,LeftKnee=-math.max(0,stride)*42*envelope,
-      RightElbow=18*envelope,LeftElbow=18*envelope,Waist=14*envelope,Root=7*envelope}
-     for key,j in pairs(r.joints) do
-      if j.joint.Parent then
-       local x=angles[key] or 0
-       j.angle=x; j.joint.C0=j.base*CFrame.Angles(math.rad(x),0,0)
-      end
-     end
-    end
-   elseif r.mode=="charge" then
-    apply(r,"Rest","Windup",math.min(t/0.38,1))
-   elseif t<0.07 then
-    local u=t/0.07; u=u*u*(3-2*u)
-    for key,j in pairs(r.joints) do
-     if j.joint.Parent then
-      local x=(r.initial[key] or 0)*(1-u)+(poses.Windup[key] or 0)*u
-      j.angle=x; j.joint.C0=j.base*CFrame.Angles(math.rad(x),0,0)
-     end
-    end
-   elseif t<0.18 then apply(r,"Windup","Contact",(t-0.07)/0.11)
-   elseif t<0.36 then apply(r,"Contact","Follow",(t-0.18)/0.18)
-   elseif t<0.78 then apply(r,"Follow","Rest",(t-0.36)/0.42)
-   else r.mode=nil; restore(r) end
+  elseif r.mode=="charge" then
+   pose(r,rest,{RH=-12,LH=8,RS=10,LS=-10,W=-5},(os.clock()-r.started)/0.3)
+  elseif r.mode=="run" then
+   local t=WS:GetServerTimeNow()-r.started
+   local contactTime=r.duration
+   local plantTime=contactTime-0.32
+   if t<plantTime then
+    local u=math.clamp(t/plantTime,0,1)
+    local e=math.min(1,u*10,(1-u)*12)
+    local phase=u*math.pi*6
+    local s=math.sin(phase)
+    local gait={RH=55*s*e,LH=-55*s*e,RK=-52*math.max(0,-s)*e,LK=-52*math.max(0,s)*e,
+     RS=-48*s*e,LS=48*s*e,RE=23*e,LE=23*e,W=-13*e,R=8*e,RA=-9*e,LA=-9*e}
+    pose(r,gait,gait,1)
+   elseif t<contactTime-0.10 then pose(r,rest,wind,(t-plantTime)/0.22)
+   elseif t<contactTime then pose(r,wind,contact,(t-contactTime+0.10)/0.10)
+   elseif t<contactTime+0.20 then pose(r,contact,followPose,(t-contactTime)/0.20)
+   elseif t<contactTime+0.43 then pose(r,followPose,balance,(t-contactTime-0.20)/0.23)
+   elseif t<contactTime+0.75 then pose(r,balance,rest,(t-contactTime-0.43)/0.32)
+   else restore(r) end
   end
  end
 end)
 local function tween(o,d,props,style)
- local t=Tween:Create(o,TweenInfo.new(d,style or Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props)
- t:Play()
+ Tween:Create(o,TweenInfo.new(d,style or Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props):Play()
+end
+local cyan=Color3.fromRGB(55,215,255)
+local gold=Color3.fromRGB(255,199,76)
+local lime=Color3.fromRGB(187,255,74)
+local function effectPart(parent,size,cf,col)
+ local p=Instance.new("Part")
+ p.Size=size; p.CFrame=cf; p.Color=col; p.Material=Enum.Material.Neon
+ p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=parent
+ return p
 end
 function M.Impact(pos)
- if not pos then return end
- local folder=Instance.new("Folder"); folder.Name="LocalKickImpact"; folder.Parent=WS
- Debris:AddItem(folder,2)
- local function piece(size,cf,col)
-  local p=Instance.new("Part"); p.Size=size; p.CFrame=cf; p.Color=col
-  p.Material=Enum.Material.Neon; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
-  p.Parent=folder
-  return p
+ local folder=Instance.new("Folder"); folder.Name="KickImpact"; folder.Parent=WS
+ Debris:AddItem(folder,1.5)
+ for i=1,2 do
+  local p=effectPart(folder,Vector3.new(0.1,1,1),CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2),i==1 and lime or cyan)
+  p.Shape=Enum.PartType.Cylinder; p.Transparency=0.35
+  tween(p,0.4+i*0.12,{Size=Vector3.new(0.06,9+i*5,9+i*5),Transparency=1})
  end
- local lime=Color3.fromRGB(196,255,100)
- local blue=Color3.fromRGB(70,170,255)
- for layer=1,2 do
-  local ring=piece(Vector3.new(0.12,1,1),CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2),layer==1 and lime or blue)
-  ring.Shape=Enum.PartType.Cylinder
-  ring.Transparency=0.45
-  tween(ring,0.42+layer*0.12,{Size=Vector3.new(0.08,8+layer*4,8+layer*4),Transparency=1})
- end
- for n=1,22 do
-  local angle=n*math.pi*2/22
-  local dir=Vector3.new(math.cos(angle),math.sin(angle)*0.6,-0.4)
-  local p=piece(Vector3.new(0.09,0.09,0.8),CFrame.lookAt(pos,pos+dir),n%3==0 and blue or lime)
-  tween(p,0.3+0.15*(n%3),{CFrame=CFrame.lookAt(pos+dir*(4+n%4),pos+dir*(5+n%4)),Transparency=1})
- end
- local light=Instance.new("PointLight"); light.Color=lime; light.Brightness=8; light.Range=20
- light.Parent=piece(Vector3.new(0.2,0.2,0.2),CFrame.new(pos),lime)
- light.Parent.Transparency=1
- tween(light,0.3,{Brightness=0,Range=5})
+ local light=Instance.new("PointLight"); light.Color=cyan; light.Brightness=7; light.Range=18
+ local holder=effectPart(folder,Vector3.one*0.1,CFrame.new(pos),cyan); holder.Transparency=1
+ light.Parent=holder; tween(light,0.35,{Brightness=0})
 end
-local shot,cam,priorType,priorSubject,priorFov,started,impact
+local landingFolder,landingAt,landingPos,ghost
+function M.Landing(pos,ball)
+ if typeof(pos)~="Vector3" then return end
+ landingAt=os.clock(); landingPos=pos
+ local folder=Instance.new("Folder"); folder.Name="LandingShow"; folder.Parent=WS
+ landingFolder=folder; Debris:AddItem(folder,4)
+ if ball then
+  ghost=ball:Clone(); ghost.Name="LandingBall"; ghost.Parent=folder; ghost.CFrame=CFrame.new(pos)
+  for _,v in ipairs(ghost:GetDescendants()) do if v:IsA("Trail") then v.Enabled=false end end
+ end
+ for i=1,4 do
+  local ring=effectPart(folder,Vector3.new(0.12,2,2),CFrame.new(pos.X,1.1+i*0.04,pos.Z)*CFrame.Angles(0,0,math.pi/2),i%2==0 and gold or cyan)
+  ring.Shape=Enum.PartType.Cylinder; ring.Transparency=0.22+i*0.1
+  tween(ring,0.65+i*0.2,{Size=Vector3.new(0.06,8+i*9,8+i*9),Transparency=1})
+ end
+ local column=effectPart(folder,Vector3.new(0.3,0.3,0.3),CFrame.new(pos),gold)
+ column.Shape=Enum.PartType.Cylinder
+ column.CFrame=CFrame.new(pos+Vector3.new(0,5,0))*CFrame.Angles(0,0,math.pi/2)
+ column.Size=Vector3.new(10,1.2,1.2); column.Transparency=0.55
+ tween(column,0.85,{Size=Vector3.new(25,0.1,0.1),Transparency=1})
+ for i=1,16 do
+  local a=i*math.pi*2/16
+  local dir=Vector3.new(math.cos(a),0,math.sin(a))
+  local p=effectPart(folder,Vector3.new(0.15,0.12,2.5),
+   CFrame.lookAt(pos+dir*3+Vector3.new(0,-1,0),pos+dir*4+Vector3.new(0,-1,0)),i%2==0 and gold or cyan)
+  tween(p,0.8,{Position=pos+dir*13+Vector3.new(0,-1,0),Transparency=1})
+ end
+ local rng=Random.new(441)
+ for i=1,40 do
+  local a=i*math.pi*2/40
+  local dir=Vector3.new(math.cos(a),0,math.sin(a))
+  local p=effectPart(folder,Vector3.new(0.12,0.12,rng:NextNumber(0.5,1.8)),CFrame.lookAt(pos,pos+dir),i%3==0 and gold or cyan)
+  local dest=pos+dir*rng:NextNumber(5,17)+Vector3.new(0,rng:NextNumber(2,10),0)
+  tween(p,rng:NextNumber(0.45,1.2),{Position=dest,Transparency=1})
+ end
+ local light=Instance.new("PointLight"); light.Color=gold; light.Brightness=12; light.Range=30
+ local holder=effectPart(folder,Vector3.one*0.1,CFrame.new(pos+Vector3.new(0,2,0)),gold)
+ holder.Transparency=1; light.Parent=holder; tween(light,0.8,{Brightness=0})
+ local grade=Instance.new("ColorCorrectionEffect"); grade.Contrast=0.22; grade.Saturation=0.25; grade.Parent=Lighting
+ tween(grade,1.1,{Contrast=0,Saturation=0}); Debris:AddItem(grade,1.2)
+end
+local cam,priorType,priorSubject,priorFov,mode,proxy,hidden,flightBall
 local binding="FootballCinematicCamera"
+function M.GetFlightBall() return proxy end
 function M.StopCamera()
- if not shot then return end
  Run:UnbindFromRenderStep(binding)
  if cam then
   cam.CameraType=priorType or Enum.CameraType.Custom
   cam.CameraSubject=priorSubject
   cam.FieldOfView=priorFov or 70
  end
- shot,cam=nil,nil
+ if hidden then for part,value in pairs(hidden) do if part.Parent then part.LocalTransparencyModifier=value end end end
+ if proxy then proxy:Destroy() end
+ cam,mode,proxy,hidden,flightBall=nil,nil,nil,nil,nil
+ landingAt,landingPos,ghost,landingFolder=nil,nil,nil,nil
 end
-function M.RunCamera(character,ballPos,startTime,duration)
+local function acquire(kind)
  M.StopCamera()
  cam=WS.CurrentCamera
- local root=character and character:FindFirstChild("HumanoidRootPart")
- if not cam or not root then return false end
+ if not cam then return false end
  priorType,priorSubject,priorFov=cam.CameraType,cam.CameraSubject,cam.FieldOfView
- shot=character
+ mode=kind; cam.CameraType=Enum.CameraType.Scriptable
+ return true
+end
+function M.RunCamera(char,ballPos,startTime,duration)
+ local root=char and char:FindFirstChild("HumanoidRootPart")
+ if not root or not acquire("run") then return false end
  local initial=cam.CFrame
- cam.CameraType=Enum.CameraType.Scriptable
  Run:BindToRenderStep(binding,Enum.RenderPriority.Camera.Value+1,function()
-  if not root.Parent or shot~=character then M.StopCamera(); return end
-  local u=math.clamp((WS:GetServerTimeNow()-startTime)/duration,0,1)
-  if u>=1 then M.StopCamera(); return end
-  local blend=math.min(1,u*5)
-  blend=blend*blend*(3-2*blend)
-  local offset=Vector3.new(6.5-2*u,1.1+1.4*(1-u),7-3*u)
-  local focus=root.Position:Lerp(ballPos,0.35)
-  local angle=CFrame.lookAt(root.Position+offset,focus)
-  cam.CFrame=initial:Lerp(angle,blend)
-  cam.FieldOfView=priorFov+(59-priorFov)*blend
+  local age=WS:GetServerTimeNow()-startTime
+  if not root.Parent or age>duration+1.5 then M.StopCamera(); return end
+  local u=math.clamp(age/duration,0,1)
+  local blend=smooth(math.min(1,u*5))
+  local offset=Vector3.new(7-2*u,2.2-0.7*u,6-2*u)
+  local focus=root.Position:Lerp(ballPos,0.30)
+  local target=CFrame.lookAt(root.Position+offset,focus)
+  cam.CFrame=initial:Lerp(target,blend)
+  cam.FieldOfView=priorFov+(57-priorFov)*blend
+  -- Keep the final run frame until the flight event takes over.
  end)
  return true
 end
-function M.Follow(ball,character,impactPosition)
- M.StopCamera()
- cam=WS.CurrentCamera
- if not cam or not ball then return false end
- priorType,priorSubject,priorFov=cam.CameraType,cam.CameraSubject,cam.FieldOfView
- shot=ball; started=os.clock()
- local root=character and character:FindFirstChild("HumanoidRootPart")
- impact=impactPosition or ball.Position
- M.Impact(impact)
- local grade=Instance.new("ColorCorrectionEffect")
- grade.Name="KickImpactGrade"; grade.Contrast=0.16; grade.Saturation=0.15; grade.Brightness=0.06; grade.Parent=Lighting
- tween(grade,0.6,{Contrast=0,Saturation=0,Brightness=0})
- Debris:AddItem(grade,0.7)
- local blur=Instance.new("BlurEffect"); blur.Size=3; blur.Parent=Lighting
- tween(blur,0.22,{Size=0}); Debris:AddItem(blur,0.3)
- cam.CameraType=Enum.CameraType.Scriptable
- local followPos
+function M.Follow(ball,char,impact,info,config)
+ if not ball or not acquire("flight") then return false end
+ flightBall=ball
+ hidden={}
+ local function hide(p)
+  if p:IsA("BasePart") then hidden[p]=p.LocalTransparencyModifier; p.LocalTransparencyModifier=1 end
+ end
+ proxy=ball:Clone(); proxy.Name="LocalFlightBall"; proxy.Parent=WS
+ local trail=proxy:FindFirstChildOfClass("Trail")
+ if trail then trail.Enabled=true end
+ hide(ball); for _,p in ipairs(ball:GetDescendants()) do hide(p) end
+ local pos=impact or ball.Position
+ local velocity=info and info.Velocity
+ local start=info and info.StartTime
+ local center=info and info.Center
+ local elapsed=0
+ local followCF
+ M.Impact(pos)
  Run:BindToRenderStep(binding,Enum.RenderPriority.Camera.Value+1,function(dt)
-  if not shot or not shot.Parent or not cam then M.StopCamera(); return end
-  local elapsed=os.clock()-started
-  local pos=shot.Position
-  local fov=priorFov+12*math.exp(-elapsed*3)
-  cam.FieldOfView=fov
-  if elapsed<0.27 then
-   local anchor=impact+Vector3.new(0,1.5,5)
-   local offset=Vector3.new(7-elapsed*5,2.7,7)
-   cam.CFrame=CFrame.lookAt(anchor+offset,impact+Vector3.new(0,0,-2))
+  if not proxy or not proxy.Parent or not cam then M.StopCamera(); return end
+  local age=start and math.max(0,WS:GetServerTimeNow()-start) or elapsed+dt
+  if velocity and center and config then
+   local step=1/60
+   local count=0
+   while elapsed+step<=age and count<240 do
+    pos,velocity=Motion.Step(pos,velocity,step,center,config)
+    elapsed+=step; count+=1
+   end
+   local rem=math.clamp(age-elapsed,0,step)
+   local renderPos=Motion.Step(pos,velocity,rem,center,config)
+   proxy.CFrame=CFrame.new(renderPos)*CFrame.Angles(age*7,0,0)
   else
-   local desired=pos+Vector3.new(8,5,15)
-   followPos=followPos and followPos:Lerp(desired,1-math.exp(-dt*12)) or desired
-   local shake=math.exp(-math.max(0,elapsed-0.27)*16)*0.15
-   local j=Vector3.new(math.sin(elapsed*75),math.cos(elapsed*91),0)*shake
-   cam.CFrame=CFrame.lookAt(followPos+j,pos+Vector3.new(0,0,-2))
+   elapsed=age; proxy.CFrame=ball.CFrame
   end
+  local p=proxy.Position
+  local desired=CFrame.lookAt(p+Vector3.new(6,3,12),p+Vector3.new(0,0,-2))
+  if landingAt and landingPos then
+   local t=os.clock()-landingAt
+   if t<1.5 then
+    local a=0.4+t*2.1
+    local focus=landingPos+Vector3.new(0,math.sin(math.min(t/0.75,1)*math.pi)*3,0)
+    if ghost and ghost.Parent then ghost.CFrame=CFrame.new(focus)*CFrame.Angles(t*3,0,0) end
+    desired=CFrame.lookAt(landingPos+Vector3.new(math.cos(a)*12,4+t*2,math.sin(a)*12),focus)
+    cam.FieldOfView=59
+   else
+    landingAt=nil; landingPos=nil; ghost=nil
+   end
+  end
+  followCF=followCF and followCF:Lerp(desired,1-math.exp(-dt*15)) or desired
+  -- Cut directly to the landing angle before the orbit.
+  if landingAt and os.clock()-landingAt<0.06 then followCF=desired end
+  cam.CFrame=followCF
+  if not landingAt then cam.FieldOfView=priorFov+(59-priorFov)*math.exp(-age*2) end
  end)
  return true
 end
