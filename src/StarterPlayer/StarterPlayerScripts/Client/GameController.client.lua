@@ -79,7 +79,7 @@ end
 local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,52))
 local hudAccent=frame(hud,UDim2.fromOffset(272,3),UDim2.fromOffset(14,3),colors.cyan)
 gradient(hudAccent,colors.cyan,colors.violet)
-label(hud,"CINEMA  /  EDIÇÃO 4",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
+label(hud,"CINEMA  /  EDIÇÃO 5",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
 local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
 local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
 local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffset(275,20))
@@ -140,6 +140,7 @@ local selected="Strength"
 local training, charge, chargeHeld, trainPending=false,nil,false,false
 local follow=false
 local flightActive=false
+local runAwaiting=false
 local lastStrike=0
 local activePage
 local function close()
@@ -288,6 +289,7 @@ local function burst(pos,col)
  end
 end
 local function trainAction()
+ if flightActive or chargeHeld then return end
  if training then action:FireServer("TrainEnd"); training=false; trainPending=false; meter.Visible=charge~=nil
  elseif not trainPending then
   trainPending=true; action:FireServer("TrainStart",selected)
@@ -295,7 +297,7 @@ local function trainAction()
  end
 end
 local function startKick()
- if chargeHeld or flightActive then return end
+ if chargeHeld or flightActive or training or trainPending then return end
  if not profile then notify("Carregando perfil..."); return end
  chargeHeld=true
  Cinematic.Charge(player.Character)
@@ -314,7 +316,7 @@ end
 train.Activated:Connect(trainAction)
 kick.Text="CHUTAR  /  [F]"
 kick.Activated:Connect(function()
- if flightActive or not profile then return end
+ if flightActive or chargeHeld or training or trainPending or not profile then return end
  lastStrike=os.clock()
  action:FireServer("KickTap")
 end)
@@ -372,25 +374,36 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
   selected=a; training=b; trainPending=false; meter.Visible=true; train.Text="Finalizar [E]"
  elseif kind=="TrainResult" then
   training=false; train.Text="Treinar [E]"; meter.Visible=charge~=nil
-  sound("Train"); animate("Train"); notify(statNames[a].." +"..b..(c and "  •  Timing perfeito!" or ""))
+  sound("Train"); if not flightActive then animate("Train") end
+  notify(statNames[a].." +"..b..(c and "  •  Timing perfeito!" or ""))
   local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
   if r then burst(r.Position,colors.lime) end
  elseif kind=="Charge" then
   if chargeHeld then charge=a; meter.Visible=true end
  elseif kind=="RunUp" then
   if player.Character then
-   flightActive=true; chargeHeld=false; charge=nil; meter.Visible=training~=false
+   flightActive=true; runAwaiting=true; chargeHeld=false; charge=nil; meter.Visible=training~=false
    Cinematic.RunUp(player.Character,b,c)
    Cinematic.RunCamera(player.Character,a,b,c)
+   task.delay(c+2,function()
+    if runAwaiting then
+     runAwaiting=false; flightActive=false
+     stopFollow(); Cinematic.Cancel(player.Character)
+     notify("Chute cancelado. Tente novamente.")
+    end
+   end)
   end
  elseif kind=="Flight" then
-  flightActive=true; charge=nil; chargeHeld=false; meter.Visible=training~=false; sound("Kick")
-  local ball=WS:FindFirstChild(a) or WS:WaitForChild(a,2)
-  if ball and ball:IsA("BasePart") then
+  flightActive=true; runAwaiting=false; charge=nil; chargeHeld=false; meter.Visible=training~=false; sound("Kick")
+  local ball=WS:FindFirstChild(a)
+  if ball and not ball:IsA("BasePart") then ball=nil end
+  if ball or d then
    follow=Cinematic.Follow(ball,player.Character,c,d,C)
    followExit.Visible=follow
   end
   if b then notify("Chute perfeito!") end
+ elseif kind=="FlightSync" then
+  Cinematic.SyncFlight(a,b,c)
  elseif kind=="Landing" then
   if follow then Cinematic.Landing(a,Cinematic.GetFlightBall(),C.Stadiums[player:GetAttribute("Venue") or 1]) end
  elseif kind=="KickVisual" then
@@ -418,7 +431,11 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
    if #c>0 then sound("Unlock") end
   end
   end)
- elseif kind=="Reward" then rewardCard(a,b,false,c,d)
+ elseif kind=="Reward" then
+  close(); flightActive=true
+  RewardCinema.Play(pg,{cards={{Stadium=a,Rarity=b}}},C,function()
+   flightActive=false; rewardCard(a,b,false,c,d)
+  end)
  elseif kind=="Venue" then
   refresh(); showSequence(C.Stadiums[a].Name.."  /  "..C.Stadiums[a].Club,2.5)
  end
@@ -471,6 +488,10 @@ player:GetAttributeChangedSignal("Profile"):Connect(function() refresh(); redraw
 player:GetAttributeChangedSignal("Venue"):Connect(refresh)
 player:GetAttributeChangedSignal("SessionOnly"):Connect(function()
  if player:GetAttribute("SessionOnly") then notify("Progresso disponível apenas nesta sessão.") end
+end)
+player.CharacterRemoving:Connect(function(char)
+ RewardCinema.Stop(); stopFollow(); Cinematic.Cancel(char)
+ runAwaiting=false; flightActive=false
 end)
 player.CharacterAdded:Connect(function()
  RewardCinema.Stop()

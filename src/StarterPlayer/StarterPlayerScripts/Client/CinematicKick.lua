@@ -30,7 +30,7 @@ local function findRig(char)
   local j=motors[name] or motors[aliases[key] or ""]
   if j then r.joints[key]={motor=j,base=j.C0,angle=0} end
  end
- if not next(r.joints) then return end
+ if not (r.joints.RH and r.joints.LH and r.joints.RS and r.joints.LS) then return end
  rigs[char]=r
  return r
 end
@@ -74,13 +74,22 @@ local function pose(r,a,b,t)
  end
 end
 function M.Charge(char)
- local r=findRig(char)
- if not r then return end
- lock(char,r); r.mode="charge"; r.started=os.clock()
+ -- Charging uses the HUD. Keep normal movement active until the server starts the run.
 end
 function M.RunUp(char,startTime,duration)
  local r=findRig(char)
- if not r then return end
+ if not r then
+  task.spawn(function()
+   local deadline=WS:GetServerTimeNow()+0.5
+   repeat
+    Run.Heartbeat:Wait()
+    if not char or not char.Parent then return end
+    r=findRig(char)
+   until r or WS:GetServerTimeNow()>deadline
+   if r then lock(char,r); r.mode="run"; r.started=startTime; r.duration=duration end
+  end)
+  return
+ end
  lock(char,r); r.mode="run"; r.started=startTime; r.duration=duration
 end
 function M.Cancel(char)
@@ -164,9 +173,9 @@ local function landingArena(folder,pos,venue)
   p.Material=mat or Enum.Material.SmoothPlastic
   return p
  end
- for n=0,23 do
-  local a=n*math.pi*2/24
-  local b=(n+1)*math.pi*2/24
+ for n=0,15 do
+  local a=n*math.pi*2/16
+  local b=(n+1)*math.pi*2/16
   for tier=0,2 do
    local p=point(a,35+tier*3,43+tier*3,2+tier*2.2)
    local q=point(b,35+tier*3,43+tier*3,2+tier*2.2)
@@ -176,7 +185,7 @@ local function landingArena(folder,pos,venue)
    block(Vector3.new(3.6,0.45,(q-p).Magnitude*0.87),cf*CFrame.new(0,1.3,0),
     n%4==0 and pale or accent)
   end
-  if n%3==0 then
+  if n%2==0 then
    local p=point(a,42,50,10)
    block(Vector3.new(0.65,10,0.65),CFrame.new(p),steel,Enum.Material.Metal)
    block(Vector3.new(5,0.75,2),CFrame.new(p+Vector3.new(0,5,0)),pale,Enum.Material.Neon)
@@ -192,7 +201,6 @@ local function landingArena(folder,pos,venue)
 end
 function M.Landing(pos,ball,venue)
  if typeof(pos)~="Vector3" then return end
- landingAt=os.clock(); landingPos=pos
  local folder=Instance.new("Folder"); folder.Name="LandingShow"; folder.Parent=WS
  landingFolder=folder; Debris:AddItem(folder,4)
  landingArena(folder,pos,venue)
@@ -200,25 +208,25 @@ function M.Landing(pos,ball,venue)
   ghost=ball:Clone(); ghost.Name="LandingBall"; ghost.Parent=folder; ghost.CFrame=CFrame.new(pos)
   for _,v in ipairs(ghost:GetDescendants()) do if v:IsA("Trail") then v.Enabled=false end end
  end
- for i=1,3 do
+ for i=1,2 do
   ringEffect(folder,Vector3.new(pos.X,1.12+i*0.04,pos.Z),
-   Vector3.xAxis,Vector3.zAxis,4+i*4,i%2==0 and gold or cyan,0.6+i*0.22,28)
+   Vector3.xAxis,Vector3.zAxis,4+i*4,i%2==0 and gold or cyan,0.6+i*0.22,20)
  end
  local column=effectPart(folder,Vector3.new(0.3,0.3,0.3),CFrame.new(pos),gold)
  column.Shape=Enum.PartType.Cylinder
  column.CFrame=CFrame.new(pos+Vector3.new(0,5,0))*CFrame.Angles(0,0,math.pi/2)
  column.Size=Vector3.new(10,1.2,1.2); column.Transparency=0.55
  tween(column,0.85,{Size=Vector3.new(25,0.1,0.1),Transparency=1})
- for i=1,16 do
-  local a=i*math.pi*2/16
+ for i=1,8 do
+  local a=i*math.pi*2/8
   local dir=Vector3.new(math.cos(a),0,math.sin(a))
   local p=effectPart(folder,Vector3.new(0.15,0.12,2.5),
    CFrame.lookAt(pos+dir*3+Vector3.new(0,-1,0),pos+dir*4+Vector3.new(0,-1,0)),i%2==0 and gold or cyan)
   tween(p,0.8,{Position=pos+dir*13+Vector3.new(0,-1,0),Transparency=1})
  end
  local rng=Random.new(441)
- for i=1,40 do
-  local a=i*math.pi*2/40
+ for i=1,24 do
+  local a=i*math.pi*2/24
   local dir=Vector3.new(math.cos(a),0,math.sin(a))
   local p=effectPart(folder,Vector3.new(0.12,0.12,rng:NextNumber(0.5,1.8)),CFrame.lookAt(pos,pos+dir),i%3==0 and gold or cyan)
   local dest=pos+dir*rng:NextNumber(5,17)+Vector3.new(0,rng:NextNumber(2,10),0)
@@ -229,10 +237,15 @@ function M.Landing(pos,ball,venue)
  holder.Transparency=1; light.Parent=holder; tween(light,0.8,{Brightness=0})
  local grade=Instance.new("ColorCorrectionEffect"); grade.Contrast=0.22; grade.Saturation=0.25; grade.Parent=Lighting
  tween(grade,1.1,{Contrast=0,Saturation=0}); Debris:AddItem(grade,1.2)
+ landingPos=pos; landingAt=os.clock()
 end
 local cam,priorType,priorSubject,priorFov,mode,proxy,hidden,flightBall
+local pendingSync
 local binding="FootballCinematicCamera"
 function M.GetFlightBall() return proxy end
+function M.SyncFlight(pos,velocity,time)
+ if mode=="flight" then pendingSync={pos=pos,velocity=velocity,time=time} end
+end
 function M.StopCamera()
  Run:UnbindFromRenderStep(binding)
  if cam then
@@ -243,9 +256,15 @@ function M.StopCamera()
  if hidden then for part,value in pairs(hidden) do if part.Parent then part.LocalTransparencyModifier=value end end end
  if proxy then proxy:Destroy() end
  cam,mode,proxy,hidden,flightBall=nil,nil,nil,nil,nil
+ pendingSync=nil
  landingAt,landingPos,ghost,landingFolder=nil,nil,nil,nil
 end
 local function acquire(kind)
+ if kind=="flight" and mode=="run" and cam then
+  Run:UnbindFromRenderStep(binding)
+  mode=kind
+  return true
+ end
  M.StopCamera()
  cam=WS.CurrentCamera
  if not cam then return false end
@@ -263,35 +282,69 @@ function M.RunCamera(char,ballPos,startTime,duration)
   local u=math.clamp(age/duration,0,1)
   local blend=smooth(math.min(1,u*5))
   local offset=Vector3.new(7-2*u,2.2-0.7*u,6-2*u)
-  local focus=root.Position:Lerp(ballPos,0.30)
-  local target=CFrame.lookAt(root.Position+offset,focus)
+  local eased=u*u*(3-2*u)
+  local predicted=Vector3.new(ballPos.X+0.35*eased,4.2,ballPos.Z+13-10.9*eased)
+  local focus=predicted:Lerp(ballPos,0.30)
+  local target=CFrame.lookAt(predicted+offset,focus)
   cam.CFrame=initial:Lerp(target,blend)
   cam.FieldOfView=priorFov+(57-priorFov)*blend
   -- Keep the final run frame until the flight event takes over.
  end)
  return true
 end
+local function fallbackBall(pos)
+ local ball=Instance.new("Part"); ball.Shape=Enum.PartType.Ball; ball.Size=Vector3.one*2.2
+ ball.Color=Color3.fromRGB(248,248,239); ball.Anchored=true
+ ball.CanCollide=false; ball.CanTouch=false; ball.CanQuery=false; ball.CFrame=CFrame.new(pos)
+ for n=0,9 do
+  local y=1-2*(n+0.5)/10
+  local a=n*math.pi*(3-math.sqrt(5))
+  local dir=Vector3.new(math.sqrt(1-y*y)*math.cos(a),y,math.sqrt(1-y*y)*math.sin(a))
+  local panel=Instance.new("Part"); panel.Shape=Enum.PartType.Ball
+  panel.Size=Vector3.new(0.73,0.73,0.16); panel.Color=Color3.fromRGB(24,40,57)
+  panel.CanCollide=false; panel.CanTouch=false; panel.CanQuery=false; panel.Massless=true
+  panel.CFrame=CFrame.lookAt(pos+dir*1.07,pos+dir*2); panel.Parent=ball
+  local weld=Instance.new("WeldConstraint"); weld.Part0=ball; weld.Part1=panel; weld.Parent=panel
+ end
+ local a=Instance.new("Attachment"); a.Position=Vector3.new(0,0.7,0); a.Parent=ball
+ local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-0.7,0); b.Parent=ball
+ local trail=Instance.new("Trail"); trail.Attachment0=a; trail.Attachment1=b
+ trail.Color=ColorSequence.new(lime,cyan); trail.Lifetime=0.22; trail.Parent=ball
+ return ball
+end
 function M.Follow(ball,char,impact,info,config)
- if not ball or not acquire("flight") then return false end
+ if (not ball and not (impact and info)) or not acquire("flight") then return false end
  flightBall=ball
  hidden={}
  local function hide(p)
   if p:IsA("BasePart") then hidden[p]=p.LocalTransparencyModifier; p.LocalTransparencyModifier=1 end
  end
- proxy=ball:Clone(); proxy.Name="LocalFlightBall"; proxy.Parent=WS
+ proxy=ball and ball:Clone() or fallbackBall(impact)
+ proxy.Name="LocalFlightBall"; proxy.Parent=WS
  local trail=proxy:FindFirstChildOfClass("Trail")
  if trail then trail.Enabled=true end
- hide(ball); for _,p in ipairs(ball:GetDescendants()) do hide(p) end
+ if ball then
+  hide(ball); for _,p in ipairs(ball:GetDescendants()) do hide(p) end
+ end
  local pos=impact or ball.Position
  local velocity=info and info.Velocity
  local start=info and info.StartTime
+ local spinStart=start
  local center=info and info.Center
  local elapsed=0
- local followCF
+ local correction=Vector3.zero
+ local initialOffset=cam.CFrame.Position-(impact or ball.Position)
+ if initialOffset.Magnitude>18 then initialOffset=Vector3.new(6,3,12) end
  M.Impact(pos)
  Run:BindToRenderStep(binding,Enum.RenderPriority.Camera.Value+1,function(dt)
   if not proxy or not proxy.Parent or not cam then M.StopCamera(); return end
+  local synced=false
+  if pendingSync then
+   pos=pendingSync.pos; velocity=pendingSync.velocity; start=pendingSync.time
+   elapsed=0; pendingSync=nil; synced=true
+  end
   local age=start and math.max(0,WS:GetServerTimeNow()-start) or elapsed+dt
+  local shotAge=spinStart and math.max(0,WS:GetServerTimeNow()-spinStart) or age
   if velocity and center and config then
    local step=1/60
    local count=0
@@ -301,15 +354,20 @@ function M.Follow(ball,char,impact,info,config)
    end
    local rem=math.clamp(age-elapsed,0,step)
    local renderPos=Motion.Step(pos,velocity,rem,center,config)
-   proxy.CFrame=CFrame.new(renderPos)*CFrame.Angles(age*7,0,0)
+   if synced then correction=proxy.Position-renderPos end
+   correction*=math.exp(-dt*22)
+   proxy.CFrame=CFrame.new(renderPos+correction)*CFrame.Angles(shotAge*7,0,0)
   else
-   elapsed=age; proxy.CFrame=ball.CFrame
+   elapsed=age
+   if ball then proxy.CFrame=ball.CFrame end
   end
   local p=proxy.Position
-  local desired=CFrame.lookAt(p+Vector3.new(6,3,12),p+Vector3.new(0,0,-2))
+  local blend=smooth(shotAge/0.22)
+  local offset=initialOffset:Lerp(Vector3.new(6,3,12),blend)
+  local desired=CFrame.lookAt(p+offset,p+Vector3.new(0,0,-2))
   if landingAt and landingPos then
    local t=os.clock()-landingAt
-   if t<1.5 then
+   if t<1.95 then
     local a=0.4+t*2.1
     local focus=landingPos+Vector3.new(0,math.sin(math.min(t/0.75,1)*math.pi)*3,0)
     if ghost and ghost.Parent then ghost.CFrame=CFrame.new(focus)*CFrame.Angles(t*3,0,0) end
@@ -319,11 +377,8 @@ function M.Follow(ball,char,impact,info,config)
     landingAt=nil; landingPos=nil; ghost=nil
    end
   end
-  followCF=followCF and followCF:Lerp(desired,1-math.exp(-dt*15)) or desired
-  -- Cut directly to the landing angle before the orbit.
-  if landingAt and os.clock()-landingAt<0.06 then followCF=desired end
-  cam.CFrame=followCF
-  if not landingAt then cam.FieldOfView=priorFov+(59-priorFov)*math.exp(-age*2) end
+  cam.CFrame=desired
+  if not landingAt then cam.FieldOfView=priorFov+(59-priorFov)*math.exp(-shotAge*2) end
  end)
  return true
 end

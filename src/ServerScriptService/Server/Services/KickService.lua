@@ -219,10 +219,14 @@ function S.Init(c,d,f)
    local delta=Vector3.new(pos.X-flight.Start.X,0,pos.Z-flight.Start.Z)
    local meters=delta.Magnitude*config.MetersPerStud
    player:SetAttribute("FlightMeters",math.floor(meters))
+   if not done and flight.Elapsed>=(flight.NextSync or 0.25) then
+    flight.NextSync=flight.Elapsed+0.25
+    feedback:FireClient(player,"FlightSync",pos,flight.Velocity,now())
+   end
    if done then
     if flight.Landed then
      flight.Hold=true
-     task.delay(1.35,function() finishFlight(player,flight,meters) end)
+     task.delay(2.15,function() finishFlight(player,flight,meters) end)
     else finishFlight(player,flight,meters) end
    end
   end
