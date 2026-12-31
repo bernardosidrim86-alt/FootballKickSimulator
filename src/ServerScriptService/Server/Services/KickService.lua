@@ -180,7 +180,8 @@ end
 local function landingVenue(meters)
  local index=1
  for i,stadium in ipairs(config.Stadiums) do
-  if stadium.Distance>meters then break end
+  -- The named bowl begins 90 studs before its center marker.
+  if stadium.Distance-90*config.MetersPerStud>meters then break end
   index=i
  end
  return index
