@@ -79,7 +79,7 @@ end
 local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,52))
 local hudAccent=frame(hud,UDim2.fromOffset(272,3),UDim2.fromOffset(14,3),colors.cyan)
 gradient(hudAccent,colors.cyan,colors.violet)
-label(hud,"ESTÁDIOS  /  EDIÇÃO 6",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
+label(hud,"CENTRAL DE CAMPO",11,colors.cyan,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
 local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
 local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
 local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffset(275,20))
@@ -91,8 +91,9 @@ local nextLabel=label(hud,"",10,colors.muted,UDim2.fromOffset(14,121),UDim2.from
 local wallet=frame(root,UDim2.fromOffset(192,48),UDim2.new(1,-208,0,16))
 gradient(wallet,Color3.fromRGB(65,47,26),Color3.fromRGB(24,43,67),15)
 local coins=label(wallet,"",18,colors.lime,UDim2.fromOffset(12,8),UDim2.fromOffset(170,32),Enum.Font.GothamBlack)
-local menu=frame(root,UDim2.fromOffset(152,278),UDim2.new(1,-168,0,76))
-label(menu,"CENTRAL",11,colors.muted,UDim2.fromOffset(12,7),UDim2.fromOffset(128,19),Enum.Font.GothamBold)
+local menu=frame(root,UDim2.fromOffset(170,214),UDim2.new(1,-186,1,-232))
+menu.BackgroundTransparency=0.08
+label(menu,"NAVEGAÇÃO",11,colors.cyan,UDim2.fromOffset(14,7),UDim2.fromOffset(140,21),Enum.Font.GothamBlack)
 local modal, list, title, filter
 local profile
 local landingIndex=nil
@@ -240,10 +241,16 @@ local function collectionPage()
   end
  end
 end
-gradient(button(menu,"Treinos",UDim2.fromOffset(9,30),UDim2.fromOffset(134,52),colors.blue,trainingPage),colors.blue,colors.cyan,25)
-gradient(button(menu,"Coleção",UDim2.fromOffset(9,88),UDim2.fromOffset(134,52),colors.violet,collectionPage),colors.violet,colors.pink,25)
-gradient(button(menu,"Melhorias",UDim2.fromOffset(9,146),UDim2.fromOffset(134,52),colors.blue,upgradesPage),Color3.fromRGB(17,121,117),Color3.fromRGB(23,147,89),25)
-gradient(button(menu,"Estádios",UDim2.fromOffset(9,204),UDim2.fromOffset(134,52),colors.blue,stadiumPage),Color3.fromRGB(179,91,28),Color3.fromRGB(163,55,72),25)
+local function nav(text,index,accent,fn)
+ local b=button(menu,"",UDim2.fromOffset(9,32+(index-1)*44),UDim2.fromOffset(152,39),colors.raised,fn)
+ local stripe=frame(b,UDim2.fromOffset(3,21),UDim2.fromOffset(7,9),accent)
+ label(b,text,14,colors.white,UDim2.fromOffset(19,0),UDim2.fromOffset(118,39),Enum.Font.GothamBold)
+ local arrow=label(b,"›",18,accent,UDim2.fromOffset(135,0),UDim2.fromOffset(16,39),Enum.Font.GothamBold)
+end
+nav("Treinos",1,colors.cyan,trainingPage)
+nav("Coleção",2,colors.violet,collectionPage)
+nav("Melhorias",3,colors.lime,upgradesPage)
+nav("Estádios",4,colors.gold,stadiumPage)
 local function redraw()
  if activePage=="Melhorias" then upgradesPage()
  elseif activePage=="Coleção" then collectionPage()

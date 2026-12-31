@@ -121,13 +121,14 @@ function M.RunCamera(char,ballPos,startTime,duration)
   if not root.Parent or age>duration+1.5 then M.StopCamera(); return end
   local u=math.clamp(age/duration,0,1)
   local blend=smooth(math.min(1,u*5))
-  local offset=Vector3.new(7-2*u,2.2-0.7*u,6-2*u)
+  local close=smooth((u-0.58)/0.42)
+  local offset=Vector3.new(7-2*u,2.2-0.7*u,6-2*u):Lerp(Vector3.new(8,0.25,1.8),close)
   local eased=u*u*(3-2*u)
   local predicted=Vector3.new(ballPos.X+0.35*eased,4.2,ballPos.Z+13-10.9*eased)
-  local focus=predicted:Lerp(ballPos,0.30)
+  local focus=predicted:Lerp(ballPos,0.30+0.20*close)-Vector3.new(0,0.65*close,0)
   local target=CFrame.lookAt(predicted+offset,focus)
   cam.CFrame=initial:Lerp(target,blend)
-  cam.FieldOfView=priorFov+(57-priorFov)*blend
+  cam.FieldOfView=priorFov+(57-5*close-priorFov)*blend
   -- Keep the final run frame until the flight event takes over.
  end)
  return true

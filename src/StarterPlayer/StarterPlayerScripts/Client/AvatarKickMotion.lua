@@ -15,6 +15,10 @@ local aliases={
  RE={"RightElbow"}, LE={"LeftElbow"}, W={"Waist"}, R={"Root","RootJoint"}, N={"Neck"},
 }
 local rest={}
+local limbKeys={RightUpperLeg="RH",LeftUpperLeg="LH",RightLowerLeg="RK",LeftLowerLeg="LK",
+ RightFoot="RA",LeftFoot="LA",RightUpperArm="RS",LeftUpperArm="LS",RightLowerArm="RE",LeftLowerArm="LE",
+ UpperTorso="W",Head="N"}
+local blend=1
 -- Rotations are in each joint's parent-part axes, in degrees.
 local plant={
  RH=-35,RK=-48,RA=8,LH=13,LK=-18,LA=5,
@@ -44,16 +48,19 @@ end
 local function findRig(char)
  if not char or not char.Parent then return nil end
  local byName={}
+ local byLimb={}
  for _,joint in ipairs(char:GetDescendants()) do
-  if joint:IsA("Motor6D") and joint.Part0 and joint.Part1 then
+  if (joint:IsA("AnimationConstraint") or joint:IsA("Motor6D")) and joint.Part0 and joint.Part1 then
    byName[joint.Name]=joint
+   local key=limbKeys[joint.Part1.Name]
+   if key then byLimb[key]=joint end
   end
  end
  local joints={}
  for key,names in pairs(aliases) do
-  local motor
+  local motor=byLimb[key]
   for _,name in ipairs(names) do
-   if byName[name] then motor=byName[name]; break end
+   if not motor and byName[name] then motor=byName[name]; break end
   end
   if motor then
    local rotation=motor.C0.Rotation
@@ -87,7 +94,8 @@ local function apply(joints,a,b,t)
     if key=="R" then z=(a.RZ or 0)*(1-u)+(b.RZ or 0)*u end
    end
    local rot=CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))
-   j.motor.Transform=j.inverse*rot*j.rotation
+   local target=j.inverse*rot*j.rotation
+   j.motor.Transform=(j.base or identity):Lerp(target,blend)
   end
  end
 end
@@ -127,12 +135,24 @@ function Motion.RunUp(char,startTime,duration)
  end)
 end
 
+-- Remove our previous frame before Animator evaluates the next one.
+RunService.PreAnimation:Connect(function()
+ for _,state in pairs(active) do
+  for _,j in pairs(state.joints) do
+   if j.motor.Parent then j.motor.Transform=identity end
+  end
+ end
+end)
 RunService.PreSimulation:Connect(function()
  local now=Workspace:GetServerTimeNow()
  for char,state in pairs(active) do
   local t=now-state.start
   local contact=state.duration
   local runEnd=contact-0.38
+  blend=math.min(ease(t/0.12),ease((contact+0.72-t)/0.18))
+  for _,j in pairs(state.joints) do
+   if j.motor.Parent then j.base=j.motor.Transform end
+  end
   if not char.Parent or t>contact+0.72 then
    clear(char)
   elseif t<0 then

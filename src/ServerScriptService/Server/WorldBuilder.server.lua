@@ -10,6 +10,12 @@ local steel=Color3.fromRGB(37,56,76)
 local white=Color3.fromRGB(236,245,243)
 local lime=Color3.fromRGB(185,249,82)
 local grass=Color3.fromRGB(38,128,71)
+local clubSecondary={
+ Color3.fromRGB(185,255,75),Color3.fromRGB(245,245,245),Color3.fromRGB(25,25,30),
+ Color3.fromRGB(245,245,245),Color3.fromRGB(249,198,76),Color3.fromRGB(35,55,145),
+ Color3.fromRGB(245,245,245),Color3.fromRGB(245,245,245),Color3.fromRGB(245,190,55),
+ Color3.fromRGB(245,245,245),Color3.fromRGB(220,45,65),Color3.fromRGB(245,245,245),
+}
 local function part(parent,name,size,cf,color,material,solid)
  local p=Instance.new("Part")
  p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color
@@ -22,7 +28,7 @@ end
 local function sign(parent,cf,title,subtitle,color)
  local p=part(parent,"Display",Vector3.new(26,8,0.6),cf,navy,Enum.Material.Metal)
  local gui=Instance.new("SurfaceGui"); gui.Face=Enum.NormalId.Back; gui.CanvasSize=Vector2.new(800,240)
- gui.LightInfluence=0; gui.AlwaysOnTop=true; gui.Parent=p
+ gui.LightInfluence=0; gui.AlwaysOnTop=false; gui.MaxDistance=350; gui.Parent=p
  local a=Instance.new("TextLabel"); a.Size=UDim2.fromScale(1,0.62); a.BackgroundTransparency=1
  a.Text=title; a.TextColor3=color; a.Font=Enum.Font.GothamBlack; a.TextScaled=true; a.Parent=gui
  local b=Instance.new("TextLabel"); b.Position=UDim2.fromScale(0,0.62); b.Size=UDim2.fromScale(1,0.32)
@@ -37,7 +43,7 @@ local bloom=Lighting:FindFirstChild("KickBloom") or Instance.new("BloomEffect")
 bloom.Name="KickBloom"; bloom.Intensity=0.18; bloom.Size=24; bloom.Threshold=1.35; bloom.Parent=Lighting
 
 local spawn=Instance.new("SpawnLocation"); spawn.Name="AcademySpawn"; spawn.Size=Vector3.new(8,1,8)
-spawn.Position=Vector3.new(0,2,28); spawn.Transparency=0.4; spawn.Color=lime
+spawn.Position=Vector3.new(0,3,32); spawn.Transparency=1; spawn.CanCollide=false
 spawn.Anchored=true; spawn.Neutral=true; spawn.Parent=world
 for _,obj in ipairs(Workspace:GetDescendants()) do
  if obj:IsA("SpawnLocation") and obj~=spawn then obj.Enabled=false end
@@ -47,9 +53,22 @@ for index,s in ipairs(C.Stadiums) do
  local folder=Instance.new("Folder"); folder.Name=string.format("%02d_%s",index,s.Name); folder.Parent=world
  local x=(index-1)*C.World.Spacing
  local color=s.Color
+ local trim=clubSecondary[index] or white
  local function at(dx,y,z) return CFrame.new(x+dx,y,z) end
  local function block(name,size,cf,col,mat,solid) return part(folder,name,size,cf,col,mat,solid) end
  block("Pitch",Vector3.new(76,2,120),at(0,0,13),grass,Enum.Material.Grass,true)
+ -- Entry terrace and open tunnel behind the launch position.
+ block("ArrivalDeck",Vector3.new(18,0.24,11),at(0,1.15,33),navy,Enum.Material.Metal)
+ for _,side in ipairs({-1,1}) do
+  block("DeckEdge",Vector3.new(0.28,0.08,10.5),at(side*8.7,1.31,33),color,Enum.Material.Neon)
+  block("TunnelColumn",Vector3.new(1.2,12,2),at(side*11,7,22),steel,Enum.Material.Metal)
+  block("TunnelLight",Vector3.new(0.25,10,2.1),at(side*10.35,7,22),color,Enum.Material.Neon)
+  block("BenchBase",Vector3.new(4,1.1,9),at(side*17,1.6,32),steel,Enum.Material.Metal)
+  block("BenchSeat",Vector3.new(4,0.45,9),at(side*17,2.35,32),color)
+  block("BenchBack",Vector3.new(0.5,2.3,9),at(side*19,3.2,32),navy,Enum.Material.Metal)
+ end
+ block("TunnelHeader",Vector3.new(23,1.3,2),at(0,13,22),navy,Enum.Material.Metal)
+ sign(folder,at(0,17,22.3),s.Name,string.upper(s.Club).."  /  ENTRADA DE CAMPO",color)
  for n=0,9 do
   block("MownGrass",Vector3.new(65,0.04,11.8),at(0,1.02,-40+n*11.8),
    n%2==0 and Color3.fromRGB(46,144,78) or grass,Enum.Material.Grass)
@@ -60,6 +79,14 @@ for index,s in ipairs(C.Stadiums) do
   local a=n*math.pi/12
   block("CenterCircle",Vector3.new(2.1,0.05,0.22),at(8*math.cos(a),1.07,12+8*math.sin(a))*CFrame.Angles(0,-a-math.pi/2,0),white)
  end
+ -- Pitch markings and corner flags distinguish the playing surface at spawn.
+ for _,side in ipairs({-1,1}) do
+  for _,z in ipairs({-42,64}) do
+   block("CornerFlagPole",Vector3.new(0.18,5,0.18),at(side*31,3.6,z),white,Enum.Material.Metal)
+   block("CornerPennant",Vector3.new(2,1.15,0.12),at(side*31+1,5.5,z),color)
+  end
+  block("TechnicalArea",Vector3.new(0.2,0.06,16),at(side*28,1.08,33),white)
+ end
  -- Side stands vary in height, seating rhythm and roof construction.
  local tiers=4+(index%3)
  for _,side in ipairs({-1,1}) do
@@ -69,7 +96,7 @@ for index,s in ipairs(C.Stadiums) do
    block("ConcreteTier",Vector3.new(13,2.1,116),at(dx,height,12),tier%2==0 and steel or navy,Enum.Material.Concrete,true)
    for segment=0,5 do
     block("SeatSection",Vector3.new(8,0.7,16),at(dx-side*1.1,height+1.35,-35+segment*19),
-     segment%3==0 and white or color)
+     segment%3==0 and trim or color)
    end
   end
   local roofY=tiers*(2.1+(index%4)*0.35)+8
@@ -86,6 +113,15 @@ for index,s in ipairs(C.Stadiums) do
    end
   end
   block("RoofLight",Vector3.new(0.45,0.45,116),at(roofX-side*10,roofY-0.8,12),color,Enum.Material.Neon)
+  -- Individual seat backs give the stands scale in the opening shot.
+  for tier=1,3 do
+   for seat=0,15 do
+    local dx=side*(41+tier*3.3)
+    local z=-37+seat*6.5
+    block("SeatBack",Vector3.new(0.35,1.1,2.2),at(dx,3+tier*2.8,z),
+     (seat+index)%4==0 and trim or color)
+   end
+  end
   for z=-40,64,26 do
    block("Column",Vector3.new(1.1,roofY,1.1),at(roofX+side*8,roofY/2,z),white,Enum.Material.Metal)
   end

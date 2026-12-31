@@ -39,11 +39,26 @@ C.Upgrades = {
  {Id="Training", Name="Treino", Description="+ 1 ponto por sessão", Base=90},
 }
 function C.UpgradeCost(base, level) return math.floor(base * 1.55 ^ level) end
+-- Historical club players, ordered from the first to the sixth card tier.
+-- Card IDs remain stable so existing collections and equipped cards still work.
+local playerNames = {
+ {"Garrincha","Kaká","Ronaldinho","Rivaldo","Romário","Pelé"},
+ {"Robinho","Diego Ribas","Elano","Giovanni","Neymar Jr.","Pelé"},
+ {"Adílio","Andrade","Zico","Júnior","Gabigol","Zagallo"},
+ {"Ademir da Guia","Dudu","Marcos","Alex","César Sampaio","Evair"},
+ {"Lucas Vázquez","Raúl","Luka Modrić","Zinedine Zidane","Cristiano Ronaldo","Alfredo Di Stéfano"},
+ {"Pedro","Xavi","Andrés Iniesta","Johan Cruyff","Ronaldinho","Lionel Messi"},
+ {"Micah Richards","David Silva","Yaya Touré","Kevin De Bruyne","Sergio Agüero","Vincent Kompany"},
+ {"Ian Rush","Kenny Dalglish","Steven Gerrard","Mohamed Salah","Virgil van Dijk","Fernando Torres"},
+ {"Paul Scholes","Wayne Rooney","Ryan Giggs","Eric Cantona","Cristiano Ronaldo","Bobby Charlton"},
+ {"Philipp Lahm","Thomas Müller","Bastian Schweinsteiger","Arjen Robben","Franck Ribéry","Gerd Müller"},
+ {"Pauleta","Raí","Thiago Silva","Marco Verratti","Neymar Jr.","Kylian Mbappé"},
+ {"Alessandro Del Piero","Gianluigi Buffon","Pavel Nedvěd","Michel Platini","Zinedine Zidane","David Trezeguet"},
+}
 function C.Card(stadium, rarity)
  local s, r = C.Stadiums[stadium], C.Rarities[rarity]
- local first = {"Caio", "Luca", "Davi", "Noah", "Enzo", "Ícaro"}
  local overall = 40 + stadium * 3 + rarity * 5
- return {Id=tostring(stadium)..":"..tostring(rarity), Name=first[rarity].." "..s.Club,
+ return {Id=tostring(stadium)..":"..tostring(rarity), Name=playerNames[stadium][rarity],
   Club=s.Club, Stadium=stadium, Rarity=rarity, Overall=overall, Strength=overall+rarity,
   Precision=overall+2, Control=overall+1, Multiplier=1+r.Bonus}
 end
