@@ -79,7 +79,7 @@ end
 local hud=frame(root,UDim2.fromOffset(300,139),UDim2.fromOffset(16,52))
 local hudAccent=frame(hud,UDim2.fromOffset(272,3),UDim2.fromOffset(14,3),colors.cyan)
 gradient(hudAccent,colors.cyan,colors.violet)
-label(hud,"RUN-UP  /  EDIÇÃO 3",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
+label(hud,"CINEMA  /  EDIÇÃO 4",11,colors.lime,UDim2.fromOffset(14,8),UDim2.fromOffset(270,20),Enum.Font.GothamBlack)
 local venueLabel=label(hud,"",19,colors.white,UDim2.fromOffset(14,30),UDim2.fromOffset(275,26),Enum.Font.GothamBlack)
 local statLabel=label(hud,"",13,colors.muted,UDim2.fromOffset(14,57),UDim2.fromOffset(275,22))
 local record=label(hud,"",12,colors.white,UDim2.fromOffset(14,80),UDim2.fromOffset(275,20))
@@ -392,7 +392,7 @@ feedback.OnClientEvent:Connect(function(kind,a,b,c,d)
   end
   if b then notify("Chute perfeito!") end
  elseif kind=="Landing" then
-  if follow then Cinematic.Landing(a,Cinematic.GetFlightBall()) end
+  if follow then Cinematic.Landing(a,Cinematic.GetFlightBall(),C.Stadiums[player:GetAttribute("Venue") or 1]) end
  elseif kind=="KickVisual" then
   if a==player.UserId then return end
   local who=Players:GetPlayerByUserId(a)

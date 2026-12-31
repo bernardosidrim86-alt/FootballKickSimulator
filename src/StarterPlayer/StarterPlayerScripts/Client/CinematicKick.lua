@@ -125,32 +125,84 @@ local function effectPart(parent,size,cf,col)
  p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=parent
  return p
 end
+local function ringEffect(parent,center,u,v,radius,col,duration,count)
+ local normal=u:Cross(v).Unit
+ for n=0,count-1 do
+  local angle=(n+0.5)*math.pi*2/count
+  local radial=u*math.cos(angle)+v*math.sin(angle)
+  local tangent=-u*math.sin(angle)+v*math.cos(angle)
+  local from=center+radial
+  local dest=center+radial*radius
+  local p=effectPart(parent,Vector3.new(0.09,0.09,2*math.sin(math.pi/count)*0.82),
+   CFrame.lookAt(from,from+tangent,normal),col)
+  p.Transparency=0.18
+  tween(p,duration,{
+   CFrame=CFrame.lookAt(dest,dest+tangent,normal),
+   Size=Vector3.new(0.04,0.04,2*radius*math.sin(math.pi/count)*0.82),Transparency=1
+  })
+ end
+end
 function M.Impact(pos)
  local folder=Instance.new("Folder"); folder.Name="KickImpact"; folder.Parent=WS
  Debris:AddItem(folder,1.5)
- for i=1,2 do
-  local p=effectPart(folder,Vector3.new(0.1,1,1),CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2),i==1 and lime or cyan)
-  p.Shape=Enum.PartType.Cylinder; p.Transparency=0.35
-  tween(p,0.4+i*0.12,{Size=Vector3.new(0.06,9+i*5,9+i*5),Transparency=1})
- end
+ ringEffect(folder,pos,Vector3.xAxis,Vector3.yAxis,4,lime,0.4,20)
+ ringEffect(folder,pos,Vector3.xAxis,Vector3.yAxis,6,cyan,0.55,20)
  local light=Instance.new("PointLight"); light.Color=cyan; light.Brightness=7; light.Range=18
  local holder=effectPart(folder,Vector3.one*0.1,CFrame.new(pos),cyan); holder.Transparency=1
  light.Parent=holder; tween(light,0.35,{Brightness=0})
 end
 local landingFolder,landingAt,landingPos,ghost
-function M.Landing(pos,ball)
+local function landingArena(folder,pos,venue)
+ local accent=venue and venue.Color or cyan
+ local steel=Color3.fromRGB(24,38,66)
+ local pale=Color3.fromRGB(187,211,234)
+ local function point(a,rx,rz,y)
+  return Vector3.new(pos.X+math.cos(a)*rx,y,pos.Z+math.sin(a)*rz)
+ end
+ local function block(size,cf,col,mat)
+  local p=effectPart(folder,size,cf,col)
+  p.Material=mat or Enum.Material.SmoothPlastic
+  return p
+ end
+ for n=0,23 do
+  local a=n*math.pi*2/24
+  local b=(n+1)*math.pi*2/24
+  for tier=0,2 do
+   local p=point(a,35+tier*3,43+tier*3,2+tier*2.2)
+   local q=point(b,35+tier*3,43+tier*3,2+tier*2.2)
+   local mid=(p+q)/2
+   local cf=CFrame.lookAt(mid,q)
+   block(Vector3.new(4,2.1,(q-p).Magnitude+0.15),cf,tier%2==0 and steel or pale,Enum.Material.Concrete)
+   block(Vector3.new(3.6,0.45,(q-p).Magnitude*0.87),cf*CFrame.new(0,1.3,0),
+    n%4==0 and pale or accent)
+  end
+  if n%3==0 then
+   local p=point(a,42,50,10)
+   block(Vector3.new(0.65,10,0.65),CFrame.new(p),steel,Enum.Material.Metal)
+   block(Vector3.new(5,0.75,2),CFrame.new(p+Vector3.new(0,5,0)),pale,Enum.Material.Neon)
+  end
+ end
+ local at=Vector3.new(pos.X,13,pos.Z-49)
+ local board=block(Vector3.new(24,6,1),CFrame.lookAt(at,Vector3.new(pos.X,13,pos.Z)),steel,Enum.Material.Metal)
+ local gui=Instance.new("SurfaceGui"); gui.Face=Enum.NormalId.Front; gui.LightInfluence=0
+ gui.CanvasSize=Vector2.new(720,180); gui.Parent=board
+ local title=Instance.new("TextLabel"); title.BackgroundTransparency=1; title.Size=UDim2.fromScale(1,1)
+ title.Font=Enum.Font.GothamBlack; title.TextScaled=true; title.TextColor3=accent
+ title.Text=venue and venue.Name or "ARENA"; title.Parent=gui
+end
+function M.Landing(pos,ball,venue)
  if typeof(pos)~="Vector3" then return end
  landingAt=os.clock(); landingPos=pos
  local folder=Instance.new("Folder"); folder.Name="LandingShow"; folder.Parent=WS
  landingFolder=folder; Debris:AddItem(folder,4)
+ landingArena(folder,pos,venue)
  if ball then
   ghost=ball:Clone(); ghost.Name="LandingBall"; ghost.Parent=folder; ghost.CFrame=CFrame.new(pos)
   for _,v in ipairs(ghost:GetDescendants()) do if v:IsA("Trail") then v.Enabled=false end end
  end
- for i=1,4 do
-  local ring=effectPart(folder,Vector3.new(0.12,2,2),CFrame.new(pos.X,1.1+i*0.04,pos.Z)*CFrame.Angles(0,0,math.pi/2),i%2==0 and gold or cyan)
-  ring.Shape=Enum.PartType.Cylinder; ring.Transparency=0.22+i*0.1
-  tween(ring,0.65+i*0.2,{Size=Vector3.new(0.06,8+i*9,8+i*9),Transparency=1})
+ for i=1,3 do
+  ringEffect(folder,Vector3.new(pos.X,1.12+i*0.04,pos.Z),
+   Vector3.xAxis,Vector3.zAxis,4+i*4,i%2==0 and gold or cyan,0.6+i*0.22,28)
  end
  local column=effectPart(folder,Vector3.new(0.3,0.3,0.3),CFrame.new(pos),gold)
  column.Shape=Enum.PartType.Cylinder
