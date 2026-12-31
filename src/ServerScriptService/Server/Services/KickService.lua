@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Ballistics=require(script.Parent.Ballistics)
+local FootballVisual=require(game:GetService("ReplicatedStorage").Shared.FootballVisual)
 local S = {}
 local config, data, feedback
 local balls, flights, charges, venues, lastKick = {}, {}, {}, {}, {}
@@ -20,36 +21,8 @@ end
 local function reset(player)
  local ball=balls[player]
  if not ball or not ball.Parent then
-  ball=Instance.new("Part")
-  ball.Name="KickBall_"..player.UserId
-  ball.Shape=Enum.PartType.Ball
-  ball.Size=Vector3.new(2.2,2.2,2.2)
-  ball.Color=Color3.fromRGB(248,248,239)
-  ball.Material=Enum.Material.SmoothPlastic
-  ball.Anchored=true
-  ball.CanCollide=false
-  ball.CanTouch=false
+  ball=FootballVisual.Create(station(player),"KickBall_"..player.UserId)
   ball.Parent=Workspace
-  for n=0,9 do
-   local y=1-2*(n+0.5)/10
-   local a=n*math.pi*(3-math.sqrt(5))
-   local radial=Vector3.new(math.sqrt(1-y*y)*math.cos(a),y,math.sqrt(1-y*y)*math.sin(a))
-   local panel=Instance.new("Part")
-   panel.Name="BallPanel"; panel.Shape=Enum.PartType.Ball
-   panel.Size=Vector3.new(0.73,0.73,0.16)
-   panel.Color=Color3.fromRGB(24,40,57); panel.Material=Enum.Material.SmoothPlastic
-   panel.CanCollide=false; panel.CanTouch=false; panel.CanQuery=false; panel.Massless=true
-   panel.CFrame=CFrame.lookAt(radial*1.07,radial*2)
-   panel.Parent=ball
-   local weld=Instance.new("WeldConstraint"); weld.Part0=ball; weld.Part1=panel; weld.Parent=panel
-  end
-  local top=Instance.new("Attachment"); top.Position=Vector3.new(0,0.7,0); top.Parent=ball
-  local bottom=Instance.new("Attachment"); bottom.Position=Vector3.new(0,-0.7,0); bottom.Parent=ball
-  local trail=Instance.new("Trail"); trail.Attachment0=top; trail.Attachment1=bottom
-  trail.Color=ColorSequence.new(Color3.fromRGB(185,255,75),Color3.fromRGB(45,140,255))
-  trail.Lifetime=0.22; trail.Enabled=false; trail.Parent=ball
-  local light=Instance.new("PointLight")
-  light.Color=Color3.fromRGB(170,220,255); light.Brightness=0.5; light.Range=7; light.Parent=ball
   balls[player]=ball
  end
  ball.CFrame=CFrame.new(station(player))
@@ -232,6 +205,8 @@ function S.Init(c,d,f)
     local pos,v=Ballistics.Step(flight.Pos,flight.Velocity,step,flight.X,config)
     if not flight.Landed and previous.Y>config.World.BallY+0.01 and pos.Y<=config.World.BallY+0.01 then
      flight.Landed=true
+     local trail=flight.Ball:FindFirstChildOfClass("Trail")
+     if trail then trail.Enabled=false end
      local dxz=Vector3.new(pos.X-flight.Start.X,0,pos.Z-flight.Start.Z)
      flight.LandingIndex=landingVenue(dxz.Magnitude*config.MetersPerStud)
      feedback:FireClient(player,"Landing",pos,now(),flight.LandingIndex)
@@ -251,6 +226,8 @@ function S.Init(c,d,f)
     feedback:FireClient(player,"FlightSync",pos,flight.Velocity,now())
    end
    if done then
+    local trail=flight.Ball:FindFirstChildOfClass("Trail")
+    if trail then trail.Enabled=false end
     if flight.Landed then
      flight.Hold=true
      task.delay(2.15,function() finishFlight(player,flight,meters) end)

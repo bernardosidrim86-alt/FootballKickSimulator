@@ -50,21 +50,29 @@ local function findRig(char)
  local byName={}
  local byLimb={}
  for _,joint in ipairs(char:GetDescendants()) do
-  if (joint:IsA("AnimationConstraint") or joint:IsA("Motor6D")) and joint.Part0 and joint.Part1 then
-   byName[joint.Name]=joint
-   local key=limbKeys[joint.Part1.Name]
-   if key then byLimb[key]=joint end
+  local part0,part1,frame
+  if joint:IsA("Motor6D") then
+   part0,part1,frame=joint.Part0,joint.Part1,joint.C0
+  elseif joint:IsA("AnimationConstraint") then
+   local a0,a1=joint.Attachment0,joint.Attachment1
+   part0=a0 and a0.Parent; part1=a1 and a1.Parent
+   frame=a0 and a0.CFrame
+  end
+  if part0 and part1 and frame then
+   local key=limbKeys[part1.Name]
+   if key then byLimb[key]={motor=joint,rotation=frame.Rotation} end
+   byName[joint.Name]={motor=joint,rotation=frame.Rotation}
   end
  end
  local joints={}
  for key,names in pairs(aliases) do
-  local motor=byLimb[key]
+  local record=byLimb[key]
   for _,name in ipairs(names) do
-   if not motor and byName[name] then motor=byName[name]; break end
+   if not record and byName[name] then record=byName[name]; break end
   end
-  if motor then
-   local rotation=motor.C0.Rotation
-   joints[key]={motor=motor,rotation=rotation,inverse=rotation:Inverse()}
+  if record then
+   local rotation=record.rotation
+   joints[key]={motor=record.motor,rotation=rotation,inverse=rotation:Inverse()}
   end
  end
  if not (joints.RH and joints.LH and joints.RS and joints.LS) then return nil end

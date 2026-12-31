@@ -5,6 +5,7 @@ local Lighting=game:GetService("Lighting")
 local WS=game:GetService("Workspace")
 local Players=game:GetService("Players")
 local Motion=require(game:GetService("ReplicatedStorage").Shared.FlightMotion)
+local FootballVisual=require(game:GetService("ReplicatedStorage").Shared.FootballVisual)
 local M={}
 local Avatar=require(script.Parent.AvatarKickMotion)
 M.RunUp=Avatar.RunUp
@@ -80,7 +81,7 @@ function M.Landing(pos,ball,venue)
  local light=Instance.new("PointLight"); light.Color=accent; light.Brightness=8; light.Range=22
  light.Parent=holder; tween(light,0.65,{Brightness=0})
 end
-local cam,priorType,priorSubject,priorFov,mode,proxy,hidden,flightBall
+local cam,priorType,priorSubject,priorFov,mode,proxy,hidden,hiddenEffects,flightBall
 local pendingSync
 local binding="FootballCinematicCamera"
 function M.GetFlightBall() return proxy end
@@ -95,8 +96,13 @@ function M.StopCamera()
   cam.FieldOfView=priorFov or 70
  end
  if hidden then for part,value in pairs(hidden) do if part.Parent then part.LocalTransparencyModifier=value end end end
+ if hiddenEffects then
+  for effect,value in pairs(hiddenEffects) do
+   if effect.Parent then effect.Transparency=value end
+  end
+ end
  if proxy then proxy:Destroy() end
- cam,mode,proxy,hidden,flightBall=nil,nil,nil,nil,nil
+ cam,mode,proxy,hidden,hiddenEffects,flightBall=nil,nil,nil,nil,nil,nil
  pendingSync=nil
  landingAt,landingPos,landingFrom=nil,nil,nil
 end
@@ -154,31 +160,18 @@ function M.RunCamera(char,ballPos,startTime,duration)
  return true
 end
 local function fallbackBall(pos)
- local ball=Instance.new("Part"); ball.Shape=Enum.PartType.Ball; ball.Size=Vector3.one*2.2
- ball.Color=Color3.fromRGB(248,248,239); ball.Anchored=true
- ball.CanCollide=false; ball.CanTouch=false; ball.CanQuery=false; ball.CFrame=CFrame.new(pos)
- for n=0,9 do
-  local y=1-2*(n+0.5)/10
-  local a=n*math.pi*(3-math.sqrt(5))
-  local dir=Vector3.new(math.sqrt(1-y*y)*math.cos(a),y,math.sqrt(1-y*y)*math.sin(a))
-  local panel=Instance.new("Part"); panel.Shape=Enum.PartType.Ball
-  panel.Size=Vector3.new(0.73,0.73,0.16); panel.Color=Color3.fromRGB(24,40,57)
-  panel.CanCollide=false; panel.CanTouch=false; panel.CanQuery=false; panel.Massless=true
-  panel.CFrame=CFrame.lookAt(pos+dir*1.07,pos+dir*2); panel.Parent=ball
-  local weld=Instance.new("WeldConstraint"); weld.Part0=ball; weld.Part1=panel; weld.Parent=panel
- end
- local a=Instance.new("Attachment"); a.Position=Vector3.new(0,0.7,0); a.Parent=ball
- local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-0.7,0); b.Parent=ball
- local trail=Instance.new("Trail"); trail.Attachment0=a; trail.Attachment1=b
- trail.Color=ColorSequence.new(lime,cyan); trail.Lifetime=0.22; trail.Parent=ball
- return ball
+ return FootballVisual.Create(pos,"LocalFlightBall")
 end
 function M.Follow(ball,char,impact,info,config)
  if (not ball and not (impact and info)) or not acquire("flight") then return false end
  flightBall=ball
  hidden={}
+ hiddenEffects={}
  local function hide(p)
   if p:IsA("BasePart") then hidden[p]=p.LocalTransparencyModifier; p.LocalTransparencyModifier=1 end
+  if p:IsA("Beam") or p:IsA("Trail") then
+   hiddenEffects[p]=p.Transparency; p.Transparency=NumberSequence.new(1)
+  end
  end
  proxy=ball and ball:Clone() or fallbackBall(impact)
  proxy.Name="LocalFlightBall"; proxy.Parent=WS
@@ -194,6 +187,7 @@ function M.Follow(ball,char,impact,info,config)
  local center=info and info.Center
  local elapsed=0
  local correction=Vector3.zero
+ local initialRotation=cam.CFrame.Rotation
  local initialOffset=cam.CFrame.Position-(impact or ball.Position)
  local landingOffset
  if initialOffset.Magnitude>18 then initialOffset=Vector3.new(6,3,12) end
@@ -244,7 +238,14 @@ function M.Follow(ball,char,impact,info,config)
    desired=CFrame.lookAt(p+offset,p+Vector3.new(0,0.5,0))
    cam.FieldOfView=59
   end
-  cam.CFrame=desired
+  -- Track the ball immediately while easing the camera's orientation out of
+  -- the foot-level contact shot. The ball never outruns the camera.
+  if not landingAt and shotAge<0.22 then
+   local rotation=initialRotation:Lerp(desired.Rotation,smooth(shotAge/0.22))
+   cam.CFrame=CFrame.new(desired.Position)*rotation
+  else
+   cam.CFrame=desired
+  end
   if not landingAt then cam.FieldOfView=priorFov+(59-priorFov)*math.exp(-shotAge*2) end
  end)
  return true

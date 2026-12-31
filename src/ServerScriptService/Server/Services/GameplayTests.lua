@@ -1,6 +1,16 @@
 local Ballistics=require(script.Parent.Ballistics)
+local FootballVisual=require(game:GetService("ReplicatedStorage").Shared.FootballVisual)
 local Tests={}
 function Tests.Run(c)
+ local ball=FootballVisual.Create(Vector3.zero,"VisualTest")
+ local panels,seams=0,0
+ for _,child in ipairs(ball:GetChildren()) do
+  if child.Name=="MatchPanel" then panels+=1 end
+  if child:IsA("Beam") and child.Name=="BallSeam" then seams+=1 end
+ end
+ assert(panels==12 and seams==30,"Football panel layout mismatch")
+ assert(ball:FindFirstChildOfClass("Trail"),"Football trail missing")
+ ball:Destroy()
  local total=0
  for _,r in ipairs(c.Rarities) do total+=r.Weight end
  assert(math.abs(total-100)<0.001,"Rarity weights must sum to 100")

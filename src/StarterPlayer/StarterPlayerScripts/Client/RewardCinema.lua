@@ -40,7 +40,8 @@ function M.Play(parent,data,config,done)
  local bottom=frame(gui,UDim2.new(1,0,0.09,0),UDim2.new(0,0,1,0),dark)
  animate(top,0.42,{Position=UDim2.new(0,0,0,0)})
  animate(bottom,0.42,{Position=UDim2.new(0,0,0.91,0)})
- local stage=frame(bg,UDim2.new(0,440,0,340),UDim2.new(0.5,-220,0.5,-170),dark,1)
+ local stage=frame(bg,UDim2.new(0,440,0,340),UDim2.fromScale(0.5,0.5),dark,1)
+ stage.AnchorPoint=Vector2.new(0.5,0.5)
  local scale=Instance.new("UIScale"); scale.Parent=stage
  local function resize()
   local cam=workspace.CurrentCamera

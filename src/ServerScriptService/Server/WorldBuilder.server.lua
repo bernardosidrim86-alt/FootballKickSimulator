@@ -60,6 +60,7 @@ for index,s in ipairs(C.Stadiums) do
  local color=s.Color
  local trim=clubSecondary[index] or white
  local function at(dx,y,z) return CFrame.new(x+dx,y,z) end
+ local function point(dx,y,z) return Vector3.new(x+dx,y,z) end
  local function block(name,size,cf,col,mat,solid) return part(folder,name,size,cf,col,mat,solid) end
  -- A raised city plaza anchors the stadium and its surrounding buildings.
  block("StadiumFoundation",Vector3.new(316,2,244),at(0,-2,12),steel,Enum.Material.Concrete,true)
@@ -86,14 +87,20 @@ for index,s in ipairs(C.Stadiums) do
  block("ArrivalDeck",Vector3.new(18,0.24,11),at(0,1.15,33),navy,Enum.Material.Metal)
  for _,side in ipairs({-1,1}) do
   block("DeckEdge",Vector3.new(0.28,0.08,10.5),at(side*8.7,1.31,33),color,Enum.Material.Neon)
-  block("TunnelColumn",Vector3.new(1.2,12,2),at(side*11,7,22),steel,Enum.Material.Metal)
-  block("TunnelLight",Vector3.new(0.25,10,2.1),at(side*10.35,7,22),color,Enum.Material.Neon)
+  block("ArrivalColumn",Vector3.new(1.2,10,2),at(side*14,6,26),steel,Enum.Material.Metal)
+  block("ArrivalLight",Vector3.new(0.25,8,2.1),at(side*13.35,6,26),color,Enum.Material.Neon)
+  sign(folder,at(side*17,10.8,25.4),s.Name,string.upper(s.Club),color,Vector3.new(8,3,0.6))
   block("BenchBase",Vector3.new(4,1.1,9),at(side*17,1.6,32),steel,Enum.Material.Metal)
   block("BenchSeat",Vector3.new(4,0.45,9),at(side*17,2.35,32),color)
   block("BenchBack",Vector3.new(0.5,2.3,9),at(side*19,3.2,32),navy,Enum.Material.Metal)
  end
- block("TunnelHeader",Vector3.new(23,1.3,2),at(0,13,22),navy,Enum.Material.Metal)
- sign(folder,at(0,16.1,22.3),s.Name,string.upper(s.Club).."  /  ENTRADA",color,Vector3.new(17,5,0.6))
+ -- Keep the view from the arrival platform to the ball and goal unobstructed.
+ for z=29,37,4 do
+  for _,side in ipairs({-1,1}) do
+   block("ArrivalChevron",Vector3.new(0.22,0.045,2.7),
+    at(side*5,1.30,z)*CFrame.Angles(0,side*0.55,0),color,Enum.Material.Metal)
+  end
+ end
  for n=0,9 do
   block("MownGrass",Vector3.new(65,0.04,11.8),at(0,1.02,-40+n*11.8),
    n%2==0 and Color3.fromRGB(46,144,78) or grass,Enum.Material.Grass)
@@ -123,86 +130,131 @@ for index,s in ipairs(C.Stadiums) do
   end
   block("TechnicalArea",Vector3.new(0.2,0.06,16),at(side*28,1.08,33),white)
  end
- -- Side stands vary in height, seating rhythm and roof construction.
- local tiers=4+(index%3)
- for _,side in ipairs({-1,1}) do
-  for tier=1,tiers do
-   local dx=side*(42+tier*2.7)
-   local height=1+tier*(2.1+(index%4)*0.35)
-   block("ConcreteTier",Vector3.new(13,2.1,116),at(dx,height,12),tier%2==0 and steel or navy,Enum.Material.Concrete,true)
-   for segment=0,5 do
-    block("SeatSection",Vector3.new(8,0.7,16),at(dx-side*1.1,height+1.35,-35+segment*19),
-     segment%3==0 and trim or color)
-   end
-  end
-  local roofY=tiers*(2.1+(index%4)*0.35)+8
-  local roofX=side*(50+tiers*1.7)
-  if index%3==0 then
-   for z=-40,62,17 do
-    block("CanopyFin",Vector3.new(23,1.1,12),at(roofX,roofY,z)*CFrame.Angles(0,0,side*0.12),steel,Enum.Material.Metal)
-   end
-  elseif index%3==1 then
-   block("Canopy",Vector3.new(24,1.4,119),at(roofX,roofY,12)*CFrame.Angles(0,0,side*0.08),navy,Enum.Material.Metal)
-  else
-   for z=-40,64,13 do
-    block("RoofArch",Vector3.new(22,1.1,3),at(roofX,roofY,z)*CFrame.Angles(0,0,side*0.23),color,Enum.Material.Metal)
-   end
-  end
-  block("RoofLight",Vector3.new(0.45,0.45,116),at(roofX-side*10,roofY-0.8,12),color,Enum.Material.Neon)
-  -- Individual seat backs give the stands scale in the opening shot.
-  for tier=1,3 do
-   for seat=0,15 do
-    local dx=side*(41+tier*3.3)
-    local z=-37+seat*6.5
-    block("SeatBack",Vector3.new(0.35,1.1,2.2),at(dx,3+tier*2.8,z),
-     (seat+index)%4==0 and trim or color)
-   end
-  end
-  for z=-40,64,26 do
-   block("Column",Vector3.new(1.1,roofY,1.1),at(roofX+side*8,roofY/2,z),white,Enum.Material.Metal)
-  end
- end
- for tier=1,3+(index%3) do
-  block("HomeStand",Vector3.new(76,2,10),at(0,2+tier*2.7,67+tier*2.6),tier%2==0 and color or steel,Enum.Material.Concrete,true)
- end
- -- Open launch portal at the far end of the pitch.
- for _,dx in ipairs({-33,33}) do
-  block("PortalPillar",Vector3.new(2.5,29,3),at(dx,15,-46),steel,Enum.Material.Metal,true)
-  block("PortalLight",Vector3.new(0.5,26,3.1),at(dx,15,-46),color,Enum.Material.Neon)
- end
- block("PortalBeam",Vector3.new(69,2,3),at(0,30,-46),navy,Enum.Material.Metal)
- -- Curved end stands frame the pitch while leaving the launch corridor open.
+ -- Seating bowls are built in curved bays around the playing surface.
+ -- Each venue has its own tier count, roof coverage and structural rhythm.
  local style=s.Style or index
+ local secondary=trim
  local accent=Color3.fromRGB(245,194,83)
- local secondary=style%3==0 and Color3.fromRGB(245,231,215) or white
- local rng=Random.new(800+index)
- for section=-5,5 do
-  local angle=section*0.105
-  local sx=math.sin(angle)*112
-  local sz=55-math.cos(angle)*116
-  local turn=CFrame.Angles(0,-angle,0)
-  for tier=1,4 do
-   local cf=at(sx,2+tier*3.4,sz-tier*2.3)*turn
-   block("EndTerrace",Vector3.new(13,2.4,8),cf,tier%2==0 and steel or navy,Enum.Material.Concrete)
-   block("EndSeats",Vector3.new(12,0.55,5),cf*CFrame.new(0,1.5,0),tier%3==0 and secondary or color)
-   for seat=1,3 do
-    local c=rng:NextInteger(1,4)
-    local col=c==1 and secondary or (c==2 and accent or color)
-    block("CrowdSeat",Vector3.new(0.8,1.1,0.8),cf*CFrame.new(-4+seat*2.3,2.2,0),col)
+ local tiersByVenue={3,4,4,4,5,4,4,4,5,4,4,4}
+ local roofModes={"open","canopy","ring","glass","fins","open","masts","gable","truss","glass","ring","truss"}
+ local tiers=tiersByVenue[index] or 4
+ local roofMode=roofModes[index] or "canopy"
+ local bayCount=6
+ local zStart,zEnd=-47,70
+ local bayLength=(zEnd-zStart)/bayCount
+ local function structuralBeam(name,a,b,width,col)
+  if (b-a).Magnitude>0.01 then
+   block(name,Vector3.new(width,width,(b-a).Magnitude),CFrame.lookAt((a+b)/2,b),col,Enum.Material.Metal)
+  end
+ end
+ for _,side in ipairs({-1,1}) do
+  for bay=0,bayCount-1 do
+   local z=zStart+(bay+0.5)*bayLength
+   local angle=(bay+0.5)*math.pi/bayCount
+   -- The shallow elliptical side wall widens at midfield.
+   local baseX=side*(36.8+4*math.sin(angle))
+   local slope=side*4*math.cos(angle)*math.pi/(zEnd-zStart)
+   local yaw=math.atan(slope)
+   local base=at(baseX,0,z)*CFrame.Angles(0,yaw,0)
+   for tier=0,tiers-1 do
+    local dx=side*tier*4.15
+    local y=2.05+tier*2.65
+    local slab=base*CFrame.new(dx,y,0)
+    block("BowlConcrete",Vector3.new(5.1,1.7,bayLength-2.6),slab,
+     tier%2==0 and steel or navy,Enum.Material.Concrete,true)
+    block("SeatRow",Vector3.new(3.9,0.32,bayLength-3.2),slab*CFrame.new(-side*0.2,1.01,0),
+     (bay+index+tier)%4==0 and secondary or color,Enum.Material.SmoothPlastic)
+    -- Backrests are grouped into short runs with visible gaps between sections.
+    for seat=0,3 do
+     local along=(seat-1.5)*(bayLength-3.8)/4
+     local seatCF=slab*CFrame.new(side*1.5,1.58,along)
+     block("SeatBack",Vector3.new(0.34,0.85,(bayLength-5.4)/4),seatCF,
+      (seat+bay+index)%5==0 and secondary or color,Enum.Material.SmoothPlastic)
+    end
+    if tier==0 or tier==2 then
+     block("TierFascia",Vector3.new(0.34,0.85,bayLength-2.4),slab*CFrame.new(-side*2.55,0.1,0),
+      tier==0 and color or secondary,Enum.Material.Metal)
+    end
+   end
+   if roofMode~="open" then
+    local roofY=4+tiers*2.65+4
+    local roofX=side*(5+tiers*2.2)
+    local roof=base*CFrame.new(roofX,roofY,0)*CFrame.Angles(0,0,side*(roofMode=="glass" and 0.14 or 0.085))
+    local roofMat=roofMode=="glass" and Enum.Material.Glass or Enum.Material.Metal
+    local roofColor=roofMode=="glass" and Color3.fromRGB(92,141,158) or navy
+    local canopy=block("SegmentedCanopy",Vector3.new(15,0.75,bayLength+0.5),roof,roofColor,roofMat)
+    if roofMode=="glass" then canopy.Transparency=0.22 end
+    block("CanopyFascia",Vector3.new(0.4,0.8,bayLength+0.3),roof*CFrame.new(-side*7.4,0,0),color,Enum.Material.Metal)
+    if bay%2==0 then
+     local back=base*CFrame.new(side*(tiers*4.15+2.4),0,0)
+     local foot=back.Position+Vector3.new(0,0,0)
+     local top=(roof*CFrame.new(side*5,0,0)).Position
+     structuralBeam("RoofSupport",foot,top,0.75,steel)
+     structuralBeam("RoofStrut",foot+Vector3.new(0,roofY*0.55,0),(roof*CFrame.new(-side*6,0,0)).Position,0.43,secondary)
+    end
+    if roofMode=="fins" or roofMode=="truss" or roofMode=="masts" then
+     local edge=(roof*CFrame.new(side*5,0,0)).Position
+     local peak=edge+Vector3.new(side*2,roofMode=="masts" and 9 or 4,0)
+     structuralBeam("RoofRib",edge,peak,0.7,secondary)
+     structuralBeam("RoofRib",peak,(roof*CFrame.new(-side*6,0,0)).Position,0.55,color)
+    end
    end
   end
-  local top=22+(style%4)*1.8+math.cos(section*0.7)*1.8
-  local roof=at(sx,top,sz-8)*turn*CFrame.Angles(-0.12,0,0)
-  block("EndCanopy",Vector3.new(13.8,0.85,16),roof,style%2==0 and steel or navy,Enum.Material.Metal)
-  block("CanopyTrim",Vector3.new(13.5,0.32,0.45),roof*CFrame.new(0,-0.4,7.8),color,Enum.Material.Neon)
+  -- Aisles separate bays and make the seating tiers legible at field level.
+  for aisle=1,bayCount-1 do
+   local z=zStart+aisle*bayLength
+   local a=aisle*math.pi/bayCount
+   local x0=side*(36.8+4*math.sin(a))
+   for tier=0,tiers-1 do
+    block("AisleStep",Vector3.new(4.8,1.1,2.25),at(x0+side*tier*4.15,2.15+tier*2.65,z),white,Enum.Material.Concrete,true)
+   end
+  end
+ end
+ -- Curved end terraces wrap the goal. The central opening is kept clear for kicks.
+ for _,endSide in ipairs({-1,1}) do
+  local edgeZ=endSide==-1 and -45 or 67
+  local segments=10
+  for segment=0,segments-1 do
+   local a0=segment*math.pi/segments
+   local a1=(segment+1)*math.pi/segments
+   for tier=0,tiers-1 do
+    local radiusX=37+tier*3.3
+    local radiusZ=18+tier*3.1
+    local p0=point(radiusX*math.cos(a0),2.05+tier*2.65,edgeZ+endSide*radiusZ*math.sin(a0))
+    local p1=point(radiusX*math.cos(a1),2.05+tier*2.65,edgeZ+endSide*radiusZ*math.sin(a1))
+    local mid=(p0+p1)/2
+    local opening=math.abs(mid.X-x)<13 and tier<tiers-1 and endSide==-1
+    if not opening then
+     local cf=CFrame.lookAt(mid,p1)
+     local len=(p1-p0).Magnitude+0.45
+     block("EndBowlTier",Vector3.new(5.2,1.7,len),cf,tier%2==0 and steel or navy,Enum.Material.Concrete,true)
+     block("EndBowlSeats",Vector3.new(4,0.34,math.max(1,len-1.3)),cf*CFrame.new(0,1,0),
+      (segment+tier+index)%4==0 and secondary or color)
+     block("EndBowlBack",Vector3.new(0.3,0.85,math.max(1,len-1.5)),cf*CFrame.new(1.6,1.55,0),color)
+    end
+   end
+   if roofMode=="ring" or roofMode=="glass" or roofMode=="gable" or (endSide==1 and roofMode~="open") then
+    local radiusX=39+tiers*3.3
+    local radiusZ=21+tiers*3.1
+    local y=5+tiers*2.65+4
+    local p0=point(radiusX*math.cos(a0),y,edgeZ+endSide*radiusZ*math.sin(a0))
+    local p1=point(radiusX*math.cos(a1),y,edgeZ+endSide*radiusZ*math.sin(a1))
+    local cf=CFrame.lookAt((p0+p1)/2,p1)
+    block("EndCanopy",Vector3.new(11,0.8,(p1-p0).Magnitude+0.5),cf,steel,Enum.Material.Metal)
+    block("EndCanopyTrim",Vector3.new(0.4,0.45,(p1-p0).Magnitude),cf*CFrame.new(-4.8,0,0),color,Enum.Material.Metal)
+   end
+  end
  end
  -- The display sits above the goal and faces the player.
- block("ScoreboardFrame",Vector3.new(32,9.5,1.3),at(0,36,-50),color,Enum.Material.Metal)
- sign(folder,at(0,36,-49.2),s.Name,string.upper(s.Club).."  /  ARENA",color)
+ block("ScoreboardFrame",Vector3.new(26,6.5,1.3),at(0,20,-68),steel,Enum.Material.Metal)
+ sign(folder,at(0,20,-67.2),s.Name,string.upper(s.Club).."  /  ARENA",color,Vector3.new(25,6,0.6))
+ for _,dx in ipairs({-11,11}) do
+  block("ScoreboardMount",Vector3.new(0.9,8,1.1),at(dx,16,-68.3),steel,Enum.Material.Metal)
+ end
  for side=-1,1,2 do
   for n=1,5 do
-   local cf=at(side*(17+n*2.8),35,-49)
-   block("ScoreboardPixels",Vector3.new(1.5,1.5,0.4),cf,n%2==0 and secondary or color,Enum.Material.Neon)
+   local cf=at(side*(13.6+n*1.2),20,-67.2)
+   block("ScoreboardPixels",Vector3.new(0.7,1.5,0.4),cf,n%2==0 and secondary or color,Enum.Material.Metal)
   end
  end
 
@@ -250,7 +302,6 @@ for index,s in ipairs(C.Stadiums) do
    block(name,Vector3.new(width,width,delta.Magnitude),CFrame.lookAt((a+b)/2,b),col,Enum.Material.Metal)
   end
  end
- local function point(dx,y,z) return Vector3.new(x+dx,y,z) end
  -- Architectural features inspired by each venue's silhouette.
  local trim=Color3.fromRGB(236,188,83)
  local function arc(name,radius,height,rise,z,width,col)
@@ -385,7 +436,7 @@ for index,s in ipairs(C.Stadiums) do
   local z=cursor-seg/2
   block("Runway",Vector3.new(66,2,seg),at(0,0,z),grass,Enum.Material.Grass,true)
   for _,dx in ipairs({-32,32}) do
-   block("RunwayEdge",Vector3.new(0.45,0.07,seg),at(dx,1.05,z),color,Enum.Material.Neon)
+   block("RunwayEdge",Vector3.new(0.45,0.07,seg),at(dx,1.05,z),color,Enum.Material.SmoothPlastic)
   end
   cursor-=seg
   if math.floor((-cursor)/2000)%10==0 then task.wait() end
@@ -429,11 +480,30 @@ for index,s in ipairs(C.Stadiums) do
      local dx=side*(40+tier*4)
      routeBlock("ContinuousTerrace",Vector3.new(10,2.1,length),at(dx,2+tier*3.2,mid),
       tier%2==0 and steel or navy,Enum.Material.Concrete)
-     routeBlock("ContinuousSeats",Vector3.new(7,0.45,length),at(dx,3.25+tier*3.2,mid),
-      tier==1 and col or Color3.fromRGB(47,66,90))
+     -- Leave a clear stair aisle through the center of each seating section.
+     if length>20 then
+      local seatLength=(length-5)/2
+      for _,half in ipairs({-1,1}) do
+       routeBlock("ContinuousSeats",Vector3.new(7,0.45,seatLength),
+        at(dx,3.25+tier*3.2,mid+half*(seatLength/2+2.5)),
+        tier==1 and col or Color3.fromRGB(47,66,90))
+      end
+      routeBlock("TerraceAisle",Vector3.new(8,0.55,4.7),at(dx,3.25+tier*3.2,mid),
+       Color3.fromRGB(103,119,127),Enum.Material.Concrete)
+     else
+      routeBlock("ContinuousSeats",Vector3.new(7,0.45,length),at(dx,3.25+tier*3.2,mid),
+       tier==1 and col or Color3.fromRGB(47,66,90))
+     end
     end
     routeBlock("RouteCanopy",Vector3.new(17,1.1,length),at(side*50,13.2,mid),navy,Enum.Material.Metal)
-    routeBlock("RouteRoofLight",Vector3.new(0.5,0.45,length),at(side*42,12.65,mid),col,Enum.Material.Neon)
+    routeBlock("RouteRoofFascia",Vector3.new(0.5,0.8,length),at(side*42,12.65,mid),col,Enum.Material.Metal)
+    if length>20 then
+     routeBlock("CanopyColumn",Vector3.new(0.85,13,0.85),at(side*57,6.5,mid),steel,Enum.Material.Metal)
+     local foot=point(side*57,7,mid)
+     local top=point(side*43,12.7,mid)
+     routeBlock("CanopyStrut",Vector3.new(0.55,0.55,(top-foot).Magnitude),
+      CFrame.lookAt((foot+top)/2,top),steel,Enum.Material.Metal)
+    end
    end
    cursor-=length
    sections+=1
